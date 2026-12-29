@@ -116,7 +116,7 @@ func (s *Screen) sourceRow(c *ui.Context, src domain.Source) {
 		icon = monitorIcon
 	}
 	b := clickable(c, src.Name, func() { s.selectSource(src) }).Tooltip(src.Name).
-		FillWidth().Height(59).Padding(0, 14).Shrink(0).Selected(selected)
+		FillWidth().Height(59).Padding(0, 14).Shrink(0).Selected(selected).Checked(selected)
 	if selected {
 		b.Background(ui.Hex("3c2b29")).Border(1, accent)
 	} else if b.Hovered() {

@@ -20,7 +20,7 @@ func Run(workspace *application.Workspace) error {
 		s := New(workspace)
 		s.window = mygo.NewWindow(mygo.WindowOptions{
 			Title: "Luming Replay", Width: 1080, Height: 726, MinWidth: 840, MinHeight: 600,
-			TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: 48,
+			BackgroundColor: "#15161a", TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: 48,
 			Content: ui.View(s.View),
 		})
 		s.listen()

@@ -20,6 +20,7 @@ type Recorder interface {
 }
 
 type Engine interface {
+	Strip(context.Context, domain.Clip, int, int) ([]*image.RGBA, error)
 	Probe(context.Context, string) (domain.Clip, error)
 	Frame(context.Context, domain.Clip, time.Duration, int) (*image.RGBA, error)
 	SelectionFrame(context.Context, domain.Clip, time.Duration, int) (*image.RGBA, time.Duration, error)

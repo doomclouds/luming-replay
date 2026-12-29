@@ -90,12 +90,28 @@ func studioCanvas(c *ui.Context, v studioModel, text studioLabels) {
 	})
 }
 
+func studioPaneWeight(v studioModel, other bool) float32 {
+	if !v.Compare || v.Other == nil || v.Clip.Height <= 0 {
+		return 1
+	}
+	w, h := v.Other.Size()
+	if h <= 0 {
+		return 1
+	}
+	a, b := float32(v.Clip.Width)/float32(v.Clip.Height), float32(w)/float32(h)
+	share := max(0.34, min(0.66, a/(a+b)))
+	if other {
+		return 1 - share
+	}
+	return share
+}
+
 func studioPane(c *ui.Context, v studioModel, text studioLabels, other bool) {
 	frame, badge := v.Frame, text.edited
 	if other {
 		frame, badge = v.Other, text.original
 	}
-	pane := ui.Box(c.Key(other)).Grow(1).Basis(0).MinWidth(0).FillHeight().Center().Clip()
+	pane := ui.Box(c.Key(other)).Grow(studioPaneWeight(v, other)).Basis(0).MinWidth(0).FillHeight().Center().Clip()
 	if frame == nil {
 		pane.Children(func() { ui.Text(c, text.waiting).TextColor(ui.Hex("a8aab4")).FontSize(13) })
 		return
@@ -112,9 +128,8 @@ func studioPane(c *ui.Context, v studioModel, text studioLabels, other bool) {
 			backdrop = domain.Original
 		}
 		g.paint(p, frame, backdrop)
-		if v.Compare {
-			p.Fill(ui.Rect{X: r.X + 5, Y: r.Y + 5, W: 86, H: 24}, ui.Hex("131419").Alpha(0.86), 6)
-			p.Text(r.X+13, r.Y+9, badge, 11, ui.Hex("ffffff"))
+		if v.Compare && g.outer.Y-r.Y >= 24 {
+			p.Text(g.outer.X, g.outer.Y-21, badge, 11, ui.Hex("b6b8c3"))
 		}
 	})
 }

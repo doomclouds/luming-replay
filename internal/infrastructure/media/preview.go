@@ -72,7 +72,7 @@ func (e *Engine) frame(ctx context.Context, clip domain.Clip, at time.Duration, 
 	if at < 0 || at > clip.Duration || !clip.ValidMedia() {
 		return nil, 0, domain.ErrMedia
 	}
-	times, err := readTimeline(ctx, clip, at)
+	times, err := e.index.read(ctx, clip, at)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -86,15 +86,17 @@ func (e *Engine) frame(ctx context.Context, clip domain.Clip, at time.Duration, 
 	}
 	command.Args = append(command.Args, "-fps_mode", "passthrough", "-frames:v", "1")
 	command.Args = append(command.Args, rawVideo(rect, fmt.Sprintf("select='eq(pts,%d)',", position.pts))...)
-	data, err := command.Output()
-	err = verify(clip, err)
+	frame := image.NewRGBA(rect)
+	sink := &pixels{space: frame.Pix}
+	command.Stdout = sink
+	err = verify(clip, command.Run())
 	if err != nil {
 		return nil, 0, fmt.Errorf("decode frame: %w", errors.Join(ctx.Err(), err))
 	}
-	if len(data) != rect.Dx()*rect.Dy()*4 {
+	if len(sink.space) != 0 {
 		return nil, 0, errNoFrame
 	}
-	return &image.RGBA{Pix: data, Stride: rect.Dx() * 4, Rect: rect}, position.at, nil
+	return frame, position.at, nil
 }
 
 func (e *Engine) Play(ctx context.Context, clip domain.Clip, start time.Duration, width int,

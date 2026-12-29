@@ -24,6 +24,7 @@ const (
 func studioView(c *ui.Context, v studioModel) {
 	text := studioWords(v.English)
 	root := ui.Column(c.Key("studio")).Fill().MinWidth(0).MinHeight(0).Clip().Background(ui.Hex("17181c"))
+	zoom := ui.Local(root, v.Clip.ID, func() studioZoom { return studioZoom{} })
 	size := root.Bounds()
 	if size.W == 0 {
 		size.W, size.H = c.Size()
@@ -32,8 +33,8 @@ func studioView(c *ui.Context, v studioModel) {
 	root.Children(func() {
 		studioCanvas(c, v, text)
 		if v.Clip.Duration > 0 {
-			studioToolbar(c, v, text, size.W)
-			studioTimeline(c, v, text, size.H)
+			studioToolbar(c, v, text, size.W, zoom)
+			studioTimeline(c, v, text, size.H, zoom.window(v))
 		}
 	})
 }
@@ -47,7 +48,7 @@ func studioTimecode(t time.Duration, fps float64) string {
 	return fmt.Sprintf("%02d:%02d:%02d", clock/60, clock%60, frame)
 }
 
-func studioToolbar(c *ui.Context, v studioModel, text studioLabels, width float32) {
+func studioToolbar(c *ui.Context, v studioModel, text studioLabels, width float32, zoom *studioZoom) {
 	ui.Row(c.Key("transport")).Shrink(0).FillWidth().Height(46).AlignItems(ui.Center).
 		PaddingX(10).Background(ui.Hex("212227")).Children(func() {
 		ui.Row(c).MinWidth(0).Basis(0).Grow(1).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -61,7 +62,8 @@ func studioToolbar(c *ui.Context, v studioModel, text studioLabels, width float3
 		studioTransport(c, v, text, width)
 		ui.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(2).AlignItems(ui.Center).Children(func() {
 			ui.Spacer(c)
-			if width >= 420 {
+			studioZoomControls(c, v, text, zoom)
+			if width >= 500 {
 				studioButton(c, studioStart, text.setStart, "I", func() { studioSetTrim(v, true, v.Position) })
 				studioButton(c, studioEnd, text.setEnd, "O", func() { studioSetTrim(v, false, v.Position) })
 			}

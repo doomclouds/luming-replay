@@ -40,7 +40,7 @@ func (s *Screen) editTabs(c *ui.Context) {
 				text = "Codex"
 			}
 			b := clickable(c.Key(tab), s.t(tab), func() { s.edit.tab = tab }).Grow(1).Basis(0).
-				Center().Selected(s.edit.tab == tab)
+				Height(31).Center().Selected(s.edit.tab == tab).Checked(s.edit.tab == tab)
 			fg := silver
 			if s.edit.tab == tab {
 				b.Background(inkHover)
@@ -105,7 +105,7 @@ func (s *Screen) backdrops(c *ui.Context) {
 			title := s.t(names[i])
 			chosen := bg == s.edit.clip.Style.Backdrop
 			b := clickable(c.Key(bg), title, func() { s.setBackground(bg) }).Tooltip(title).Center().Grow(1).Basis(0).
-				Selected(chosen).Background(ink).Border(1, edge)
+				Height(50).Checked(chosen).Selected(chosen).Background(ink).Border(1, edge)
 			if bg != domain.Original {
 				b.LinearGradient(studioBackdrop(bg, ui.Rect{W: 54, H: 44}))
 			}

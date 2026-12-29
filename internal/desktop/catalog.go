@@ -173,12 +173,14 @@ const (
 	msgCompression
 	msgChangesSaved
 	msgSourceChanged
+	msgThumbs
 	messageCount
 )
 
 type translation struct{ zh, en string }
 
 var words = [messageCount]translation{
+	msgThumbs:        {"时间轴缩略图加载失败", "Timeline thumbnails unavailable"},
 	msgSourceChanged: {"原视频已变更，请重新导入并核对内容。", "Source changed. Import again to review its contents."},
 	msgRecording:     {"录制", "Record"},
 	msgLibrary:       {"资料库", "Library"},

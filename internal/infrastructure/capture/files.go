@@ -64,7 +64,6 @@ func (s *session) prune() error {
 		}
 		s.clips = s.clips[1:]
 		threshold -= old.duration
-
 	}
 	if s.current.Elapsed <= window {
 		return nil
@@ -171,6 +170,10 @@ func (s *session) output(ctx context.Context) (string, time.Duration, error) {
 }
 
 func (s *session) publish(ctx context.Context, path string) (domain.Take, error) {
+	s.current.Ready = false
+	s.current.Paused = false
+	s.current.Finishing = true
+	s.notify()
 	name, offset, err := s.output(ctx)
 	if err != nil {
 		return domain.Take{}, err

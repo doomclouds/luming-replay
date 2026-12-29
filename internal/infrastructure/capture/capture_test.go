@@ -126,7 +126,7 @@ func TestRollingCapture(t *testing.T) {
 			events <- domain.Flag
 			marked = true
 		}
-		if p.Elapsed > 40*time.Second {
+		if p.Elapsed > 40*time.Second && !p.Finishing {
 			events <- domain.Flag
 			events <- domain.Stop
 		}

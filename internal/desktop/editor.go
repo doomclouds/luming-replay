@@ -171,6 +171,9 @@ func (s *Screen) editor(c *ui.Context) {
 	width, _ := c.Size()
 	ui.Row(c).Fill().Children(func() {
 		ui.Column(c).FillHeight().Grow(1).Basis(0).MinWidth(0).Children(func() {
+			if s.preview.stripErr != nil {
+				s.stripWarning(c)
+			}
 			if s.edit.other.ID != "" {
 				s.compareBar(c)
 			}

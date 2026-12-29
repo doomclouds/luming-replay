@@ -89,6 +89,9 @@ func (s *Screen) recordProgress(report domain.Progress) {
 		p.waitPause = false
 	}
 	p.progress = report
+	if report.Finishing {
+		p.stopping = true
+	}
 	if report.Elapsed >= domain.MaxDuration-time.Second {
 		s.command(domain.Stop)
 	}

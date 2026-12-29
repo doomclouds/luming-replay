@@ -16,7 +16,7 @@ import (
 	"github.com/doomclouds/luming-replay/internal/infrastructure/av"
 )
 
-type Engine struct{}
+type Engine struct{ index videoIndex }
 
 func New() *Engine {
 	return &Engine{}

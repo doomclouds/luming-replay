@@ -123,8 +123,8 @@ func section(c *ui.Context, name string) {
 func segment(c *ui.Context, names []string, current int, change func(int)) {
 	ui.Row(c).Background(ink).Padding(4).Radius(10).Gap(3).Height(40).FillWidth().Shrink(0).Children(func() {
 		for i, name := range names {
-			b := clickable(c.Key(i), name, func() { change(i) }).Selected(i == current).
-				Grow(1).Basis(0).MinWidth(0).Center()
+			b := clickable(c.Key(i), name, func() { change(i) }).Selected(i == current).Checked(i == current).
+				Grow(1).Basis(0).MinWidth(0).Height(32).Center()
 			color := silver
 			if i == current {
 				b.Background(inkHover)
@@ -138,7 +138,7 @@ func segment(c *ui.Context, names []string, current int, change func(int)) {
 }
 
 func toggle(c *ui.Context, name string, on bool, change func()) {
-	b := clickable(c, name, change).Selected(on).Height(30).Shrink(0).FillWidth()
+	b := clickable(c, name, change).Selected(on).Checked(on).Height(30).Shrink(0).FillWidth()
 	b.Children(func() {
 		ui.Row(c).Fill().AlignItems(ui.Center).Gap(10).Children(func() {
 			label(c, name, 14, white).Grow(1)

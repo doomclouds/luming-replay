@@ -185,16 +185,22 @@ func smooth(x float64) float64 {
 	return x * x * (3 - 2*x)
 }
 
+func (c Clip) contains(at time.Duration) bool { return at >= c.In && at <= c.Out }
+
 func Camera(c Clip, at time.Duration) (zoom, x, y float64) {
 	var weight float64
-	if !c.Style.Zoom || at < c.In || at > c.Out {
+	if !c.Style.Zoom || !c.contains(at) {
 		return 1, 0.5, 0.5
 	}
 	for _, m := range c.Marks {
-		if m.Kind == Note || m.At < c.In || m.At > c.Out {
+		if m.Kind == Note || !c.contains(m.At) {
 			continue
 		}
-		dt := (at - m.At).Seconds()
+		delta := at - m.At
+		if delta <= -350*time.Millisecond || delta >= 1250*time.Millisecond {
+			continue
+		}
+		dt := delta.Seconds()
 		w := smooth((dt+0.35)/0.35) * smooth((1.25-dt)/0.45)
 		x += m.X * w
 		y += m.Y * w

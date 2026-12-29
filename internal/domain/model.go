@@ -53,11 +53,12 @@ const (
 )
 
 type Progress struct {
-	Elapsed time.Duration
-	Bytes   int64
-	Frames  int64
-	Paused  bool
-	Ready   bool
+	Finishing bool
+	Elapsed   time.Duration
+	Bytes     int64
+	Frames    int64
+	Paused    bool
+	Ready     bool
 }
 
 type Take struct {

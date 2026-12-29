@@ -117,6 +117,9 @@ func TestWorkbenchLanguages(t *testing.T) {
 		}
 	}
 	click(t, w, "Open 测试片段")
+	if box, ok := w.Find("Dusk"); !ok || box.H < 40 || box.W < 40 {
+		t.Fatalf("swatch size: %v", box)
+	}
 	click(t, w, "Dusk")
 	click(t, w, "Save")
 	if store.clips[0].Style.Backdrop != domain.Dusk || store.clips[0].Title != "测试片段" {

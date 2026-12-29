@@ -11,6 +11,7 @@ import (
 )
 
 type previewState struct {
+	stripErr         error
 	frame, other     *ui.Bitmap
 	front, alternate *image.RGBA
 	thumbs           []*ui.Bitmap
@@ -112,6 +113,7 @@ func (s *Screen) applyStill(frame *image.RGBA, at time.Duration, second bool, er
 	}
 	s.bitmap(frame, at, second)
 }
+
 func (s *Screen) takeSlot(ctx context.Context) bool {
 	select {
 	case s.decoders <- struct{}{}:
@@ -154,21 +156,20 @@ func (s *Screen) filmstrip() {
 	ctx, cancel := context.WithCancel(s.ctx)
 	s.preview.stopThumbs = cancel
 	count := min(12, max(1, int(clip.Duration/clip.MinSpan())))
-	s.preview.thumbs = make([]*ui.Bitmap, count)
 	s.run(func() {
-		for i := range count {
-			if ctx.Err() != nil {
-				return
-			}
-			snap, stop := context.WithTimeout(ctx, 6*time.Second)
-			at := time.Duration(2*i+1) * clip.Duration / time.Duration(2*count)
-			thumb, err := s.work.Media.Frame(snap, clip, at, previewWidth(clip, 160))
-			stop()
-			if err != nil {
-				return
-			}
-			s.post(ctx, func() { s.preview.thumbs[i] = ui.NewBitmap(thumb) })
+		req, stop := context.WithTimeout(ctx, 30*time.Second)
+		defer stop()
+		thumbs, err := s.work.Media.Strip(req, clip, previewWidth(clip, 160), count)
+		if err != nil {
+			s.post(ctx, func() { s.preview.stripErr = err })
+			return
 		}
+		s.post(ctx, func() {
+			s.preview.thumbs = make([]*ui.Bitmap, len(thumbs))
+			for i, thumb := range thumbs {
+				s.preview.thumbs[i] = ui.NewBitmap(thumb)
+			}
+		})
 	})
 }
 
