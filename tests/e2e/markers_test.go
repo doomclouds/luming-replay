@@ -30,7 +30,7 @@ func (f *fixture) storePath() string {
 func (app *application) saveNote(text string) {
 	app.t.Helper()
 	app.fill(noteEditor, text)
-	app.press("保存标注")
+	app.pressWhenReady("保存标注")
 	app.find("编辑 "+text, "button")
 }
 

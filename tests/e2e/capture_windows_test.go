@@ -93,7 +93,7 @@ func TestNativeCaptureAndExport(t *testing.T) {
 	app.press("返回编辑器")
 	app.press("交给 Codex")
 	app.fill("问题描述", question)
-	app.press("生成交接包")
+	app.pressWhenReady("生成交接包")
 	app.find("交接包已就绪", "")
 	app.checkFrame("handoff")
 	app.quit()

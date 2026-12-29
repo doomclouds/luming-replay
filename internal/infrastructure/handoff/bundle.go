@@ -11,12 +11,14 @@ import (
 	"image/jpeg"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/doomclouds/luming-replay/internal/domain"
+	"github.com/doomclouds/luming-replay/internal/locales"
 )
 
 const (
@@ -58,13 +60,14 @@ type evidence struct {
 }
 
 func (e evidence) summary() string {
-	text := messages(e.Locale)
-	selection := fmt.Sprintf(text.times, time.Duration(e.InNS), time.Duration(e.OutNS), time.Duration(e.AtNS))
-	lines := []string{text.warning, selection}
+	text := locales.In(e.Locale)
+	selection := text.HandoffTimes(time.Duration(e.InNS).String(), time.Duration(e.OutNS).String(),
+		time.Duration(e.AtNS).String())
+	lines := []string{text.Text(locales.HandoffWarning), selection}
 	for i, frame := range e.Frames {
-		lines = append(lines, fmt.Sprintf(text.frame, i+1, time.Duration(frame.TimeNS)))
+		lines = append(lines, text.HandoffFrame(fmt.Sprint(i+1), time.Duration(frame.TimeNS).String()))
 	}
-	return strings.Join(lines, "") + text.question + e.Question
+	return strings.Join(lines, "") + text.Text(locales.HandoffQuestion) + e.Question
 }
 
 func validQuestion(question string) bool {
@@ -111,15 +114,29 @@ func validRange(clip domain.Clip, at time.Duration) bool {
 		clip.FPS > 0 && clip.FPS <= 240
 }
 
-func makeEvidence(clip domain.Clip, at time.Duration, feedback domain.Feedback) (evidence, error) {
-	text := messages(feedback.Locale)
-	if !validRange(clip, at) {
-		return evidence{}, errors.New(text.invalidRange)
+var drivePath = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
+var separators = regexp.MustCompile(`/+(\./+)*`)
+
+func mentionsSourcePath(question, source string) bool {
+	if source == "" {
+		return false
 	}
-	e := evidence{Locale: localeName(feedback.Locale), Format: format, InNS: int64(clip.In), OutNS: int64(clip.Out),
+	if drivePath.MatchString(source) {
+		question = strings.ToLower(strings.ReplaceAll(question, "\\", "/"))
+		source = strings.ToLower(strings.ReplaceAll(source, "\\", "/"))
+	}
+	return strings.Contains(separators.ReplaceAllString(question, "/"), separators.ReplaceAllString(source, "/"))
+}
+
+func makeEvidence(clip domain.Clip, at time.Duration, feedback domain.Feedback) (evidence, error) {
+	text := locales.In(feedback.Locale)
+	if !validRange(clip, at) {
+		return evidence{}, errors.New(text.Text(locales.HandoffInvalidRange))
+	}
+	e := evidence{Locale: text.Tag(), Format: format, InNS: int64(clip.In), OutNS: int64(clip.Out),
 		AtNS: int64(at), Question: strings.TrimSpace(feedback.Message)}
-	if !validQuestion(e.Question) || clip.Path != "" && strings.Contains(e.Question, clip.Path) {
-		return evidence{}, errors.New(text.invalidMessage)
+	if !validQuestion(e.Question) || mentionsSourcePath(e.Question, clip.Path) {
+		return evidence{}, errors.New(text.Text(locales.HandoffInvalidMessage))
 	}
 	return e, nil
 }
@@ -143,7 +160,7 @@ func (b *Bridge) Bundle(ctx context.Context, clip domain.Clip, at time.Duration,
 	if err := b.export(ctx, dir, clip, e); err != nil {
 		return domain.Package{}, errors.Join(err, os.RemoveAll(dir))
 	}
-	prompt := fmt.Sprintf(messages(e.Locale).prompt, dir)
+	prompt := locales.In(e.Locale).HandoffPrompt(dir)
 	return domain.Package{Dir: dir, Prompt: prompt}, nil
 }
 
@@ -193,7 +210,7 @@ func (b *Bridge) addFrame(ctx context.Context, dir string, clip domain.Clip, at 
 			return nil
 		}
 	}
-	data, err := encodeFrame(img, messages(e.Locale))
+	data, err := encodeFrame(img, locales.In(e.Locale))
 	if err != nil {
 		return err
 	}
@@ -201,16 +218,16 @@ func (b *Bridge) addFrame(ctx context.Context, dir string, clip domain.Clip, at 
 	return os.WriteFile(filepath.Join(dir, frameName(len(e.Frames))), data, 0600)
 }
 
-func encodeFrame(img *image.RGBA, text catalog) ([]byte, error) {
+func encodeFrame(img *image.RGBA, text *locales.Messages) ([]byte, error) {
 	if img == nil || img.Rect.Empty() || img.Rect.Dx() > maxWidth || img.Rect.Dy() > maxHeight {
-		return nil, errors.New(text.invalidSize)
+		return nil, errors.New(text.Text(locales.HandoffInvalidSize))
 	}
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 82}); err != nil {
 		return nil, err
 	}
 	if buf.Len() > maxImage {
-		return nil, errors.New(text.invalidImage)
+		return nil, errors.New(text.Text(locales.HandoffInvalidImage))
 	}
 	return buf.Bytes(), nil
 }

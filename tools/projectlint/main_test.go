@@ -3,12 +3,35 @@ package main
 import (
 	"bytes"
 	"io/fs"
+	"log"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"github.com/doomclouds/luming-replay/tools/internal/project"
 )
+
+func TestCatalogDirectoryRejected(t *testing.T) {
+	root := fstest.MapFS{
+		"cmd/app/main.go":          {Data: []byte("package main")},
+		"tests/ui/view_test.go":    {Data: []byte("package ui_test")},
+		"tools/localize/main.go":   {Data: []byte("package main")},
+		"internal/locales/en.json": {Data: []byte("{}")},
+	}
+	var diagnostics bytes.Buffer
+	if !checkSources(root, &diagnostics) {
+		t.Fatal(diagnostics.String())
+	}
+	for _, dir := range []string{"archive.json", ".hidden.json"} {
+		test := "internal/locales/" + dir + "/data.txt"
+		root[test] = &fstest.MapFile{Data: []byte("unexpected additional content")}
+		diagnostics.Reset()
+		if checkSources(root, &diagnostics) || !strings.Contains(diagnostics.String(), dir+": embedded catalog") {
+			t.Fatalf("accepted non-file %s: %s", dir, diagnostics.String())
+		}
+		delete(root, test)
+	}
+}
 
 func TestCheckSources(t *testing.T) {
 	root := fstest.MapFS{
@@ -44,6 +67,55 @@ func TestCheckSources(t *testing.T) {
 		if !strings.Contains(diagnostics.String(), position+": Go comments are prohibited") {
 			t.Errorf("missing %s in %s", position, diagnostics.String())
 		}
+	}
+}
+
+func TestCatalogEmbed(t *testing.T) {
+	const (
+		header      = "package locales\nimport \"embed\"\n"
+		directive   = "//go:embed *.json\n"
+		declaration = "var files embed.FS\n"
+		good        = header + directive + declaration
+	)
+	check := func(name, source string, want bool) {
+		t.Helper()
+		root := fstest.MapFS{name: {Data: []byte(source)}}
+		var output bytes.Buffer
+		if got := checkFile(root, name, log.New(&output, "", 0)); got != want {
+			t.Fatalf("%s: %q accepted=%v, expected %v: %s", name, source, got, want, output.String())
+		}
+	}
+	check(catalogFile, good, true)
+	check(catalogFile, good+"func read() { _ = files }\n", true)
+	for _, name := range []string{"internal/locales/other.go", "internal/locales/locale_test.go",
+		"internal/locales/locale_windows.go", "internal/desktop/locale.go", "tools/localize/locale.go"} {
+		check(name, good, false)
+	}
+	for _, source := range []string{
+		header + declaration, header + directive, header + directive + "\n" + declaration,
+		"package other\nimport \"embed\"\n" + directive + declaration,
+		"package locales\n" + directive + declaration,
+		header + "import \"embed\"\n" + directive + declaration,
+		header + "import \"fmt\"\n" + directive + declaration + "// extra\n",
+		header + directive + "var (\nfiles embed.FS\n)\n",
+		header + "func read() {\n" + directive + declaration + "}\n",
+		good + "var files int\n", good + "type embed struct{}\n", good + "func files() {}\n",
+		good + directive + declaration, good + "//go:generate something\n",
+	} {
+		check(catalogFile, source, false)
+	}
+	for _, part := range []string{
+		"//go:embed  *.json", "// go:embed *.json", "//go:embed *.json *.txt", "//go:embed *.json ",
+		"//go:embed *.json\r", "/*go:embed *.json*/", "//go:embed ./\u002a.json", " //go:embed *.json",
+	} {
+		check(catalogFile, header+part+"\n"+declaration, false)
+	}
+	for _, replacement := range []string{"var file embed.FS", "var files string", "var files, other embed.FS",
+		"var files embed.FS = embed.FS{}", "var files embed.FS; var other int"} {
+		check(catalogFile, header+directive+replacement, false)
+	}
+	for _, alias := range []string{"embed ", "other ", ". ", "_ "} {
+		check(catalogFile, strings.Replace(good, "import ", "import "+alias, 1), false)
 	}
 }
 

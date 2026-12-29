@@ -77,37 +77,85 @@ func duration(t *testing.T, path string) time.Duration {
 	return d
 }
 
+type captureCommands struct {
+	events                          chan domain.Command
+	pausedAt                        time.Duration
+	final                           domain.Progress
+	pauseSent, resumeSent, stopSent bool
+}
+
+func (c *captureCommands) report(p domain.Progress) {
+	c.final = p
+	switch {
+	case p.Paused && !c.resumeSent:
+		c.resumeSent = true
+		c.pausedAt = p.Elapsed
+		c.events <- domain.Flag
+		c.events <- domain.Resume
+	case p.Ready && !c.pauseSent:
+		c.pauseSent = true
+		c.events <- domain.Flag
+		c.events <- domain.Pause
+	case p.Ready && c.resumeSent && !p.Paused && !c.stopSent:
+		c.stopSent = true
+		c.events <- domain.Stop
+		c.events <- domain.Flag
+	}
+}
+
 func TestCaptureCommands(t *testing.T) {
 	r, cfg := synthetic()
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	events := make(chan domain.Command, 4)
+	commands := captureCommands{events: make(chan domain.Command, 4)}
 	output := filepath.Join(t.TempDir(), "测试 录制.mp4")
-	var pausedAt time.Duration
-	take, err := r.Record(ctx, cfg, output, events, func(p domain.Progress) {
-		if !p.Ready {
-			return
-		}
-		if p.Paused {
-			pausedAt = p.Elapsed
-			events <- domain.Flag
-			events <- domain.Resume
-			return
-		}
-		if pausedAt == 0 {
-			events <- domain.Flag
-			events <- domain.Pause
-			return
-		}
-		if p.Elapsed > pausedAt {
-			events <- domain.Stop
-		}
-	})
+	take, err := r.Record(ctx, cfg, output, commands.events, commands.report)
 	if err != nil {
 		t.Fatal(err)
 	}
+	checkCommands(t, output, take, commands.pausedAt, commands.final)
+}
+
+func TestRepeatedCaptureProgress(t *testing.T) {
+	commands := captureCommands{events: make(chan domain.Command, 8)}
+	ready := domain.Progress{Ready: true, Elapsed: time.Second}
+	commands.report(ready)
+	ready.Elapsed += time.Second
+	commands.report(ready)
+	expectCommands(t, commands.events, domain.Flag, domain.Pause)
+	ready.Paused = true
+	ready.Flags = 1
+	commands.report(ready)
+	ready.Rejected = 1
+	commands.report(ready)
+	expectCommands(t, commands.events, domain.Flag, domain.Resume)
+	ready.Paused = false
+	ready.Elapsed += time.Second
+	commands.report(ready)
+	ready.Elapsed += time.Second
+	commands.report(ready)
+	expectCommands(t, commands.events, domain.Stop, domain.Flag)
+}
+
+func expectCommands(t *testing.T, events chan domain.Command, want ...domain.Command) {
+	t.Helper()
+	if len(events) != len(want) {
+		t.Fatalf("expected %v, got %d pending commands", want, len(events))
+	}
+	for _, cmd := range want {
+		if got := <-events; got != cmd {
+			t.Fatalf("expected %v, got %v", cmd, got)
+		}
+	}
+}
+
+func checkCommands(t *testing.T, output string, take domain.Take, pausedAt time.Duration, final domain.Progress) {
+	t.Helper()
 	if pausedAt <= 0 || duration(t, output) <= pausedAt || len(take.Marks) != 1 || take.Marks[0].Kind != domain.Note {
 		t.Fatalf("recording did not resume correctly: %v %v", pausedAt, take.Marks)
+	}
+	if !take.Published || !final.Finishing || final.Flags != 1 || final.Rejected != 2 {
+		t.Fatalf("unexpected final acknowledgements: %+v", final)
 	}
 	checkCleanup(t, filepath.Dir(output), 1)
 }
@@ -121,12 +169,14 @@ func TestRollingCapture(t *testing.T) {
 	dir := t.TempDir()
 	output := filepath.Join(dir, "rolling.mp4")
 	marked := false
+	stopping := false
 	take, err := r.Record(ctx, cfg, output, events, func(p domain.Progress) {
 		if p.Ready && !marked {
-			events <- domain.Flag
 			marked = true
+			events <- domain.Flag
 		}
-		if p.Elapsed > 40*time.Second && !p.Finishing {
+		if p.Elapsed > 40*time.Second && !stopping {
+			stopping = true
 			events <- domain.Flag
 			events <- domain.Stop
 		}

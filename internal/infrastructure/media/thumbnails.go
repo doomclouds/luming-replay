@@ -31,23 +31,27 @@ type videoIndex struct {
 	times   timeline
 }
 
-func (v *videoIndex) read(ctx context.Context, clip domain.Clip, at time.Duration) (timeline, error) {
+func (v *videoIndex) locate(ctx context.Context, clip domain.Clip, target cursor) (point, error) {
 	v.mu.Lock()
-	if v.path != "" && v.path == clip.Path && v.version == clip.Version {
-		times := v.times
-		v.mu.Unlock()
-		return times, nil
-	}
+	cached := v.path != "" && v.path == clip.Path && v.version == clip.Version
+	times := v.times
 	v.mu.Unlock()
-	times, err := readTimeline(ctx, clip, at)
-	if err == nil && at <= 2*time.Second && len(times.Packets) < packetLimit {
-		v.mu.Lock()
-		v.times = times
-		v.path = clip.Path
-		v.version = clip.Version
-		v.mu.Unlock()
+	if cached && target.at >= times.seek {
+		p, err := times.choose(clip, target)
+		if err == nil || !times.truncated && times.seek == 0 {
+			return p, err
+		}
 	}
-	return times, err
+	times, err := readTimeline(ctx, clip, target.at)
+	if err != nil {
+		return point{}, err
+	}
+	v.mu.Lock()
+	v.times = times
+	v.path = clip.Path
+	v.version = clip.Version
+	v.mu.Unlock()
+	return times.choose(clip, target)
 }
 
 func (e *Engine) Strip(ctx context.Context, c domain.Clip, width, count int) ([]*image.RGBA, error) {

@@ -7,14 +7,14 @@ import (
 	"path/filepath"
 	"runtime"
 
-	_ "github.com/egoist/mygo/locales/zh-Hans"
-
 	"github.com/doomclouds/luming-replay/internal/application"
 	"github.com/doomclouds/luming-replay/internal/desktop"
 	"github.com/doomclouds/luming-replay/internal/infrastructure/capture"
 	"github.com/doomclouds/luming-replay/internal/infrastructure/handoff"
 	"github.com/doomclouds/luming-replay/internal/infrastructure/media"
 	"github.com/doomclouds/luming-replay/internal/infrastructure/storage"
+
+	_ "github.com/egoist/mygo/locales/zh-Hans"
 )
 
 const appID = "org.luming.replay"
@@ -42,11 +42,12 @@ func launch() (err error) {
 	engine := media.New()
 	windows := runtime.GOOS == "windows"
 	return desktop.Run(&application.Workspace{
-		Capabilities: application.Capabilities{Window: windows, Clicks: windows, QuickSync: windows},
-		Library:      library,
-		Recorder:     capture.New(),
-		Files:        storage.Files{Base: profile},
-		Media:        engine,
-		Bridge:       handoff.New(filepath.Join(profile, "handoff"), engine),
+		Capabilities: application.Capabilities{Window: windows, Clicks: windows, QuickSync: windows,
+			MissingTools: !media.ToolsAvailable()},
+		Library:  library,
+		Recorder: capture.New(),
+		Files:    storage.Files{Base: profile},
+		Media:    engine,
+		Bridge:   handoff.New(filepath.Join(profile, "handoff"), engine),
 	})
 }

@@ -91,7 +91,7 @@ func TestSaveFailureKeepsDraft(t *testing.T) {
 	click(t, w, "标注内容")
 	w.Type("帧停留")
 	click(t, w, "保存标注")
-	if !w.HasText("操作未完成") || len(store.clips[0].Marks) != 0 {
+	if !w.HasText("资料库保存失败，你的更改已保留。") || len(store.clips[0].Marks) != 0 {
 		t.Fatal("missing error or published bad edit")
 	}
 	store.fail = false

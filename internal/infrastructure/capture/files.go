@@ -170,10 +170,6 @@ func (s *session) output(ctx context.Context) (string, time.Duration, error) {
 }
 
 func (s *session) publish(ctx context.Context, path string) (domain.Take, error) {
-	s.current.Ready = false
-	s.current.Paused = false
-	s.current.Finishing = true
-	s.notify()
 	name, offset, err := s.output(ctx)
 	if err != nil {
 		return domain.Take{}, err
@@ -187,7 +183,7 @@ func (s *session) publish(ctx context.Context, path string) (domain.Take, error)
 	if err = os.Link(filepath.Join(s.dir, name), path); err != nil {
 		return domain.Take{}, err
 	}
-	take := domain.Take{}
+	take := domain.Take{Published: true}
 	for _, mark := range s.marks {
 		if mark.At >= offset {
 			mark.At -= offset

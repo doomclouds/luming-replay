@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strconv"
 	"sync"
 	"time"
 
@@ -26,30 +25,34 @@ func (e *Engine) Sound(ctx context.Context, clip domain.Clip, from time.Duration
 	if !clip.ValidMedia() || emit == nil {
 		return errors.New("invalid audio playback range or callback")
 	}
-	if err := checkSoundRange(clip, from); err != nil {
+	if err := checkPlaybackRange(clip, from); err != nil {
 		return err
 	}
 	source, err := input(clip)
 	if err != nil {
 		return err
 	}
-	frames := int64((clip.Out - from) * playbackRate / time.Second)
-	if frames == 0 {
+	if samplePosition(clip.Out) == samplePosition(from) {
 		return nil
 	}
-	args := []string{"-v", "error", "-nostdin", "-ss", seconds(from)}
-	args = append(args, source...)
-	filter := "aresample=48000:async=1:first_pts=0,atrim=end_sample=" + strconv.FormatInt(frames, 10)
+	args := []string{"-v", "error", "-nostdin"}
+	args = append(args, rangeInput(source, from, clip.Out)...)
+	filter := audioFilter(from, clip.Out)
 	args = append(args, "-map", "0:a:0", "-vn", "-sn", "-dn", "-af", filter,
 		"-ac", "2", "-c:a", "pcm_f32le", "-f", "f32le", "pipe:1")
 	return verify(clip, streamAudio(ctx, clip, args, emit))
 }
 
-func checkSoundRange(clip domain.Clip, from time.Duration) error {
-	if clip.In < 0 || from < clip.In || from >= clip.Out || clip.Out > clip.Duration {
-		return domain.ErrTrim
-	}
-	return nil
+func samplePosition(at time.Duration) int64 {
+	return int64((at*playbackRate + time.Second - 1) / time.Second)
+}
+
+func audioFilter(from, end time.Duration) string {
+	origin := max(0, from-time.Second).Truncate(time.Second)
+	first, last := samplePosition(from)-samplePosition(origin), samplePosition(end)-samplePosition(origin)
+	rebase := fmt.Sprintf("asetpts=PTS-%.9f/TB,aresample=48000:async=1:first_pts=0,", origin.Seconds())
+	trim := fmt.Sprintf("atrim=start_sample=%d:end_sample=%d,asetpts=PTS-STARTPTS", first, last)
+	return rebase + trim
 }
 
 func streamAudio(ctx context.Context, clip domain.Clip, args []string, emit func([]float32) error) error {

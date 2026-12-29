@@ -53,7 +53,7 @@ func rawVideo(rect image.Rectangle, filter string) []string {
 
 func (e *Engine) Frame(ctx context.Context, clip domain.Clip, at time.Duration, width int) (*image.RGBA, error) {
 	clip.In, clip.Out = 0, clip.Duration
-	frame, _, err := e.frame(ctx, clip, at, width, false)
+	frame, _, err := e.frame(ctx, clip, cursor{at: at}, width)
 	return frame, err
 }
 
@@ -62,21 +62,48 @@ func (e *Engine) SelectionFrame(ctx context.Context, clip domain.Clip, at time.D
 	if at < clip.In || at >= clip.Out || clip.In < 0 || clip.Out > clip.Duration {
 		return nil, 0, domain.ErrTrim
 	}
-	return e.frame(ctx, clip, at, width, true)
+	return e.frame(ctx, clip, cursor{at: at, after: true}, width)
 }
 
-func (e *Engine) frame(ctx context.Context, clip domain.Clip, at time.Duration, width int,
-	selection bool) (*image.RGBA, time.Duration, error) {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	if at < 0 || at > clip.Duration || !clip.ValidMedia() {
-		return nil, 0, domain.ErrMedia
-	}
-	times, err := e.index.read(ctx, clip, at)
-	if err != nil {
+func (e *Engine) CursorFrame(ctx context.Context, clip domain.Clip, at time.Duration,
+	width, step int) (*image.RGBA, time.Duration, error) {
+	if err := checkCursorRange(clip, at); err != nil {
 		return nil, 0, err
 	}
-	position, err := times.choose(clip, at, selection)
+	return e.frame(ctx, clip, cursor{at: at, step: step}, width)
+}
+
+func (e *Engine) PresentedAt(ctx context.Context, clip domain.Clip, at time.Duration) (time.Duration, error) {
+	if err := checkCursorRange(clip, at); err != nil {
+		return 0, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	position, err := e.index.locate(ctx, clip, cursor{at: at})
+	if err = verify(clip, err); err != nil {
+		return 0, err
+	}
+	return position.at, ctx.Err()
+}
+
+func checkCursorRange(clip domain.Clip, at time.Duration) error {
+	if !clip.ValidMedia() {
+		return domain.ErrMedia
+	}
+	if clip.In < 0 || clip.Out > clip.Duration || clip.In >= clip.Out || at < clip.In || at > clip.Out {
+		return domain.ErrTrim
+	}
+	return nil
+}
+
+func (e *Engine) frame(ctx context.Context, clip domain.Clip, target cursor,
+	width int) (*image.RGBA, time.Duration, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if target.at < 0 || target.at > clip.Duration || !clip.ValidMedia() {
+		return nil, 0, domain.ErrMedia
+	}
+	position, err := e.index.locate(ctx, clip, target)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -101,19 +128,26 @@ func (e *Engine) frame(ctx context.Context, clip domain.Clip, at time.Duration, 
 
 func (e *Engine) Play(ctx context.Context, clip domain.Clip, start time.Duration, width int,
 	emit func(*image.RGBA, time.Duration) *image.RGBA) error {
-	if start < clip.In || start >= clip.Out || clip.Out > clip.Duration || emit == nil {
+	if emit == nil {
 		return errors.New("invalid playback range or callback")
+	}
+	if err := checkPlaybackRange(clip, start); err != nil {
+		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, clip.Out-start+10*time.Second)
 	defer cancel()
-	command, rect, err := decode(ctx, clip, start, width, true)
+	position, err := e.index.locate(ctx, clip, cursor{at: start})
+	if err != nil {
+		return err
+	}
+	command, rect, err := decode(ctx, clip, position.at, width, true)
 	if err != nil {
 		return err
 	}
 	fps := min(clip.FPS, 30)
 	count := int(math.Ceil(math.Nextafter((clip.Out-start).Seconds()*fps, math.Inf(-1))))
 	command.Args = append(command.Args, "-frames:v", strconv.Itoa(count))
-	filter := rangeFilter(start, clip.Out) + fmt.Sprintf("fps=%.8f:start_time=0:eof_action=pass,", fps)
+	filter := playFilter(clip, start, position.at, fps)
 	command.Args = append(command.Args, rawVideo(rect, filter)...)
 	pipe, err := command.StdoutPipe()
 	if err != nil {
@@ -133,6 +167,13 @@ func (e *Engine) Play(ctx context.Context, clip domain.Clip, start time.Duration
 		err = fmt.Errorf("play video: %s: %w", diagnostics.String(), errors.Join(err, waitErr))
 	}
 	return verify(clip, err)
+}
+
+func playFilter(clip domain.Clip, start, first time.Duration, fps float64) string {
+	lower := max(clip.In, first-time.Nanosecond)
+	selection := fmt.Sprintf("select='gte(t,%.9f)*lt(t,%.9f)',", lower.Seconds(), clip.Out.Seconds())
+	clock := fmt.Sprintf("setpts='if(eq(N,0),0,PTS-%.9f/TB)',", start.Seconds())
+	return selection + clock + fmt.Sprintf("fps=%.8f:start_time=0:eof_action=pass,", fps)
 }
 
 type playback struct {
@@ -176,13 +217,15 @@ func (p playback) read(ctx context.Context, pipe io.Reader) error {
 		frame = p.buffer(frame)
 		err := p.readPixels(ctx, pipe, frame, index == 0)
 		if errors.Is(err, io.EOF) {
-			return nil
+			return waitUntil(ctx, origin.Add(p.clip.Out-p.start))
 		}
 		if err != nil {
 			return err
 		}
 		if index == 0 {
+			frame = p.emit(frame, p.start)
 			origin = time.Now()
+			continue
 		}
 		offset := time.Duration(float64(index) * float64(time.Second) / p.fps)
 		if time.Since(origin) >= offset+interval {

@@ -66,13 +66,18 @@ func (l *Library) Edit(clip domain.Clip) error {
 		if previous.ID != clip.ID {
 			continue
 		}
-		if previous.Path != clip.Path || previous.Duration != clip.Duration || previous.Version != clip.Version {
+		if !sameMedia(previous, clip) {
 			return errors.New("attempted to replace the source video")
 		}
 		next[i] = clip.Clone()
 		return l.persist(next)
 	}
 	return ErrMissing
+}
+
+func sameMedia(a, b domain.Clip) bool {
+	return a.Path == b.Path && a.Version == b.Version && a.Source == b.Source && a.Created.Equal(b.Created) &&
+		a.Duration == b.Duration && a.Width == b.Width && a.Height == b.Height && a.FPS == b.FPS && a.Audio == b.Audio
 }
 
 func (l *Library) Forget(id string) error {
@@ -93,7 +98,7 @@ func (l *Library) persist(next []domain.Clip) error {
 		return err
 	}
 	if err := l.store.Save(copyClips(next)); err != nil {
-		return err
+		return errors.Join(domain.ErrSave, err)
 	}
 	l.mu.Lock()
 	l.clips = next

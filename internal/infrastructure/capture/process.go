@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/doomclouds/luming-replay/internal/domain"
@@ -19,7 +20,9 @@ import (
 type process struct {
 	cmd    *exec.Cmd
 	input  io.WriteCloser
-	status chan domain.Progress
+	status chan struct{}
+	mu     sync.Mutex
+	latest domain.Progress
 	done   chan result
 	log    bytes.Buffer
 }
@@ -35,7 +38,7 @@ func (s *session) start(ctx context.Context) (*process, error) {
 		return nil, err
 	}
 	p := &process{cmd: av.FFmpeg(ctx, s.args(source)...),
-		status: make(chan domain.Progress, 1), done: make(chan result, 1)}
+		status: make(chan struct{}, 1), done: make(chan result, 1)}
 	p.cmd.Dir = s.dir
 	p.cmd.Stderr = &p.log
 	out, err := p.cmd.StdoutPipe()
@@ -61,10 +64,9 @@ func (p *process) read(out io.Reader) {
 		key, value, _ := strings.Cut(scanner.Text(), "=")
 		if key == "progress" {
 			ended = value == "end"
-			select {
-			case p.status <- domain.Progress(progress):
-			default:
-			}
+			current := domain.Progress(progress)
+			current.Finishing = ended
+			p.update(current)
 			continue
 		}
 		progress.update(key, value)
@@ -77,6 +79,22 @@ func (p *process) read(out io.Reader) {
 		err = fmt.Errorf("recording failed (%s): %w", failureStage(p.log.String()), err)
 	}
 	p.done <- result{domain.Progress(progress), err}
+}
+
+func (p *process) update(progress domain.Progress) {
+	p.mu.Lock()
+	p.latest = progress
+	p.mu.Unlock()
+	select {
+	case p.status <- struct{}{}:
+	default:
+	}
+}
+
+func (p *process) snapshot() domain.Progress {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.latest
 }
 
 func failureStage(log string) string {
@@ -116,7 +134,8 @@ func (s *sample) update(key, value string) {
 	}
 }
 
-func (p *process) finish() result {
+func (p *process) finish(command domain.Command) (result, bool) {
+	pause := command == domain.Pause && !p.snapshot().Finishing
 	_, err := io.WriteString(p.input, "q")
 	timer := time.NewTimer(8 * time.Second)
 	defer timer.Stop()
@@ -125,9 +144,9 @@ func (p *process) finish() result {
 		if final.err != nil {
 			final.err = errors.Join(err, final.err)
 		}
-		return final
+		return final, pause && err == nil
 	case <-timer.C:
-		return p.abort(errors.New("recording did not stop in time"))
+		return p.abort(errors.New("recording did not stop in time")), false
 	}
 }
 

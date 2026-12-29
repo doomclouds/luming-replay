@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io"
@@ -58,8 +60,8 @@ func checkSources(root fs.FS, diagnostics io.Writer) bool {
 		if err != nil {
 			return err
 		}
-		if entry.Type()&fs.ModeSymlink != 0 {
-			return fmt.Errorf("%s: symbolic links are not allowed in source trees", name)
+		if err = validateSourceEntry(name, entry); err != nil {
+			return err
 		}
 		if entry.IsDir() || path.Ext(name) != ".go" {
 			return nil
@@ -83,6 +85,16 @@ func checkSources(root fs.FS, diagnostics io.Writer) bool {
 	return checkEntrypoints(root, report) && valid
 }
 
+func validateSourceEntry(name string, entry fs.DirEntry) error {
+	if entry.Type()&fs.ModeSymlink != 0 {
+		return fmt.Errorf("%s: symbolic links are not allowed in source trees", name)
+	}
+	if path.Dir(name) == path.Dir(catalogFile) && path.Ext(name) == ".json" && !entry.Type().IsRegular() {
+		return fmt.Errorf("%s: embedded catalog must be a regular file", name)
+	}
+	return nil
+}
+
 func checkEntrypoints(root fs.FS, report *log.Logger) bool {
 	valid := true
 	for _, entry := range project.Entries() {
@@ -93,6 +105,8 @@ func checkEntrypoints(root fs.FS, report *log.Logger) bool {
 	}
 	return valid
 }
+
+const catalogFile = "internal/locales/locale.go"
 
 func checkFile(root fs.FS, name string, report *log.Logger) bool {
 	source, err := fs.ReadFile(root, name)
@@ -110,11 +124,93 @@ func checkFile(root fs.FS, name string, report *log.Logger) bool {
 		report.Printf("%s: entry must be package main", name)
 		return false
 	}
+	valid := checkArchitecture(name, positions, file, report)
+	return checkComments(positions, file, source, report) && valid
+}
+
+func checkComments(positions *token.FileSet, file *ast.File, source []byte, report *log.Logger) bool {
+	name := positions.PositionFor(file.Package, false).Filename
+	if name == catalogFile && validCatalogEmbed(positions, file, source) {
+		return true
+	}
 	for _, group := range file.Comments {
 		for _, comment := range group.List {
 			position := positions.PositionFor(comment.Pos(), false)
 			report.Printf("%s: Go comments are prohibited", position)
 		}
 	}
-	return checkArchitecture(name, positions, file, report) && len(file.Comments) == 0
+	if name == catalogFile {
+		report.Printf("%s: expected a single catalog embed declaration", name)
+		return false
+	}
+	return len(file.Comments) == 0
+}
+
+func validCatalogEmbed(set *token.FileSet, file *ast.File, source []byte) bool {
+	if file.Name.Name != "locales" || len(file.Comments) != 1 || len(file.Comments[0].List) != 1 {
+		return false
+	}
+	if !catalogImports(file) || !catalogNames(file) {
+		return false
+	}
+	for _, node := range file.Decls {
+		decl, ok := node.(*ast.GenDecl)
+		if !ok || decl.Tok != token.VAR || decl.Doc != file.Comments[0] {
+			continue
+		}
+		return exactCatalogDeclaration(set, decl, source)
+	}
+	return false
+}
+
+func exactCatalogDeclaration(set *token.FileSet, decl *ast.GenDecl, source []byte) bool {
+	start := set.PositionFor(decl.Doc.Pos(), false).Offset
+	end := set.PositionFor(decl.End(), false).Offset
+	if start > 0 && source[start-1] != '\n' || end < len(source) && source[end] != '\n' {
+		return false
+	}
+	return bytes.Equal(source[start:end], []byte("//go:embed *.json\nvar files embed.FS"))
+}
+
+func catalogImports(file *ast.File) bool {
+	found := false
+	for _, spec := range file.Imports {
+		if spec.Name != nil {
+			return false
+		}
+		if spec.Path.Value == `"embed"` {
+			if found {
+				return false
+			}
+			found = true
+		}
+	}
+	return found
+}
+
+func catalogNames(file *ast.File) bool {
+	count := 0
+	check := func(name *ast.Ident) {
+		if name.Name == "files" || name.Name == "embed" {
+			count++
+		}
+	}
+	ast.Inspect(file, func(node ast.Node) bool {
+		switch decl := node.(type) {
+		case *ast.FuncDecl:
+			if decl.Recv == nil {
+				check(decl.Name)
+			}
+		case *ast.TypeSpec:
+			check(decl.Name)
+		case *ast.ValueSpec:
+			for _, name := range decl.Names {
+				check(name)
+			}
+		default:
+			return true
+		}
+		return false
+	})
+	return count == 1
 }

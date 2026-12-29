@@ -13,16 +13,19 @@ import (
 )
 
 const (
-	modulePrefix  = project.Module + "/"
-	mygoPlugin    = "github.com/egoist/mygo/plugins/automation"
-	uiLibrary     = "github.com/egoist/mygo/ui"
-	domainImports = "bytes cmp crypto/rand errors fmt math slices sort strconv strings time unicode unicode/utf8"
-	values        = "context encoding/hex encoding/json crypto/sha256 maps sync " + domainImports
-	testImports   = "testing testing/synctest testing/fstest reflect encoding/json"
-	fileImports   = "encoding/json/v2 os path/filepath io io/fs runtime " + values
-	httpImports   = "encoding/json/v2 net/http net/netip net io log " + values
-	windowLibrary = "github.com/egoist/mygo github.com/egoist/mygo/audio github.com/egoist/mygo/i18n " + uiLibrary
-	imageImports  = " image image/color image/jpeg image/png"
+	modulePrefix   = project.Module + "/"
+	mygoPlugin     = "github.com/egoist/mygo/plugins/automation"
+	uiLibrary      = "github.com/egoist/mygo/ui"
+	i18nLibrary    = "github.com/egoist/mygo/i18n"
+	audioLibrary   = "github.com/egoist/mygo/audio"
+	domainImports  = "bytes cmp crypto/rand errors fmt math slices sort strconv strings time unicode unicode/utf8"
+	values         = "context encoding/hex encoding/json crypto/sha256 maps sync " + domainImports
+	testImports    = "testing testing/synctest testing/fstest reflect encoding/json"
+	fileImports    = "encoding/json/v2 os path/filepath io io/fs runtime " + values
+	httpImports    = "encoding/json/v2 net/http net/netip net io log " + values
+	windowLibrary  = "github.com/egoist/mygo " + audioLibrary + " " + i18nLibrary + " " + uiLibrary
+	desktopImports = values + " image image/color image/draw io"
+	imageImports   = " image image/color image/jpeg image/png"
 )
 
 type rule struct {
@@ -41,9 +44,10 @@ func policy(layer project.Layer) rule {
 		return rule{"L02", "", domainImports}
 	case project.Application:
 		return rule{"L04", "", values + " image"}
-	case project.Desktop:
-		return rule{"L06", windowLibrary, values + " image image/color image/draw io"}
-	case project.Storage, project.AV, project.Capture, project.Media, project.Handoff:
+	case project.Desktop, project.View, project.Library, project.Recording, project.Editor,
+		project.Timeline, project.Playback:
+		return desktopPolicies[layer]
+	case project.Storage, project.AV, project.Capture, project.Media, project.Handoff, project.Locales:
 		return adapterPolicies[layer]
 	case project.Protocol:
 		return rule{"L07", "", "context encoding/json net/netip " + domainImports}
@@ -55,12 +59,23 @@ func policy(layer project.Layer) rule {
 	return rule{"L11", "", ""}
 }
 
+var desktopPolicies = map[project.Layer]rule{
+	project.Desktop:   {"L06", windowLibrary, desktopImports},
+	project.View:      {"L06", windowLibrary, desktopImports},
+	project.Library:   {"L06", windowLibrary, desktopImports},
+	project.Recording: {"L06", windowLibrary, desktopImports},
+	project.Editor:    {"L06", windowLibrary, desktopImports},
+	project.Timeline:  {"L06", uiLibrary, desktopImports},
+	project.Playback:  {"L06", audioLibrary + " " + uiLibrary, desktopImports},
+}
+
 var adapterPolicies = map[project.Layer]rule{
+	project.Locales: {"L13", i18nLibrary, "fmt"},
 	project.AV:      {"L08", "", "context os/exec syscall time"},
 	project.Capture: {"L08", "github.com/ebitengine/purego", fileImports + " bufio os/exec syscall encoding/csv"},
 	project.Media:   {"L08", "", fileImports + imageImports + " os/exec bufio encoding/binary"},
 	project.Handoff: {
-		"L08", "", fileImports + imageImports + " image/draw encoding/base64 encoding/json/jsontext bufio",
+		"L08", "", fileImports + imageImports + " image/draw encoding/base64 encoding/json/jsontext bufio regexp",
 	},
 	project.Storage: {"L08", "", fileImports},
 }
@@ -138,6 +153,9 @@ func checkArchitecture(name string, set *token.FileSet, file *ast.File, report *
 	test := strings.HasSuffix(name, "_test.go")
 	valid := true
 	for _, spec := range file.Imports {
+		if name == catalogFile && spec.Name == nil && spec.Path.Value == `"embed"` {
+			continue
+		}
 		target, err := strconv.Unquote(spec.Path.Value)
 		if err != nil || !permitted(layer, dir, target, test) {
 			report.Printf("%s: architecture %s: %s cannot import %q", set.PositionFor(spec.Pos(), false),

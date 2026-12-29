@@ -2,6 +2,10 @@
 
 使用 Go 和 MyGo。模块为 `github.com/doomclouds/luming-replay`。桌面应用本地保存录制和剪辑信息。全局技能 `go-mygo-development` 可提供操作指南。没有技能时直接使用仓库内的脚本。
 
+## 设计与审查
+
+开发前从实际操作确认职责、状态归属、失败恢复和验收条件。可用时遵循 `luming-think-like-an-architect`。每次提交前按 `luming-pre-commit-review` 对拟提交的实际差异分别做架构审查和代码删减审查，核对修复后的变化。已验证的可用里程碑及时本地提交。
+
 ## 先检查再开发
 
 改业务代码前与交付前运行 `sh scripts/lint.sh`，失败先查明阻断项。构建用 `sh scripts/build.sh`，完整验证用 `sh scripts/verify.sh`，二者都有相同前置门槛。首次接手陌生项目时先在可信环境用外部技能 audit.sh 核对。只读评审不改动工程。保留用户及其他协作者的工作。
@@ -11,9 +15,11 @@
 - 根目录一个 go.mod。cmd/app 只负责启动、进程边界和装配。internal/desktop 保存界面状态，经 internal/application 调用用例，internal/domain 只负责纯业务规则。基础设施实现用例需要的端口。采集和媒体适配器经 av 启动本机媒体进程。handoff 只接收经选择的帧和说明，不能读出原片、任意路径或其他交接包。
 - 新包先核对 tools/internal/project/layers.go、scripts/source-roots.json、depguard 和平台依赖图。项目专属目标、程序与模糊测试参数使用 tools/internal/project/profile.go。用正例、反例、等价变形测试真实 Lint、构建、验收入口。禁止别名或桥接包规避检查。
 - 遵守 .golangci.yml 的语句数、复杂度和嵌套上限，不限物理行数。优先早返回，不机械拆函数。错误保留原因。外部输入在边界校验，写入失败保留草稿和原文件。后台操作有取消、超时和并发上限，UI 回调核对当前窗口和请求。
-- 自有 Go 文件包括测试禁止注释、调试输出、抑制和残留代码。编译指令例外须先获明确授权。平台差异放在系统边界，优先文件名后缀。项目脚本仅使用 LF 结尾的 POSIX sh，Windows 通过 Git Bash 运行。不得依赖个人路径或 PowerShell。
+- 自有 Go 文件包括测试禁止注释、调试输出、抑制和残留代码。唯一已批准的编译指令是 `internal/locales/locale.go` 中紧邻 `var files embed.FS` 的 `//go:embed *.json`，仅用于语言词典。其他例外须先获明确授权。平台差异放在系统边界，优先文件名后缀。项目脚本仅使用 LF 结尾的 POSIX sh，Windows 通过 Git Bash 运行。不得依赖个人路径或 PowerShell。
 
-- 界面文案按语义键集中管理。使用 MyGo 的语言与地区设置，切换语言不能改变用户输入和存储标识。预览帧在显示线程交还后才能复用。
+- 界面及 Codex 交接文案在 `internal/locales` 里按语言和语义键集中管理，避免按语言在界面中分支。键名或参数有变化时从项目根运行 `go run ./tools/localize` 并检查生成差异。使用 MyGo 的语言与地区设置，切换语言不能改变用户输入和存储标识。预览帧在显示线程交还后才能复用。
+
+- 桌面根包只组装窗口和页面。`library` 管理导入、列表和封面，`recording` 管理录制目标和会话，`editor` 管理草稿、撤销、导出和交接。`editor/playback` 拥有媒体时钟与帧缓冲，`editor/timeline` 统一画布绘制、坐标与命中。页面间只经根包导航，通用窗口与控件放在 `view`。
 
 ## 测试与交付
 

@@ -27,6 +27,33 @@ type evidence struct {
 	}
 }
 
+func TestHandoffAtDisplayedFrame(t *testing.T) {
+	path := video(t)
+	withWorkspace(t, t.TempDir(), func(w *application.Workspace) {
+		clip := importVideo(t, w, path)
+		pkg, err := w.Share(t.Context(), clip, 999*time.Millisecond,
+			domain.Feedback{Locale: "en", Message: "Check this frame"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var proof evidence
+		if err = json.Unmarshal(read(t, filepath.Join(pkg.Dir, "evidence.json")), &proof); err != nil {
+			t.Fatal(err)
+		}
+		at := 950 * time.Millisecond
+		if proof.AtNS != int64(at) {
+			t.Fatalf("expected 950ms not following 1s frame: %+v", proof)
+		}
+		for i, sample := range proof.Frames {
+			if sample.TimeNS == int64(at) {
+				checkFrame(t, read(t, filepath.Join(pkg.Dir, fmt.Sprintf("frame-%d.jpg", i+1))), at)
+				return
+			}
+		}
+		t.Fatal("missing displayed frame")
+	})
+}
+
 func TestLocalHandoff(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "本地 资料库")
 	path := video(t)

@@ -106,14 +106,8 @@ func TestClipIdentity(t *testing.T) {
 	if book.Add(duplicate) == nil {
 		t.Fatal("accepted duplicate ID")
 	}
-	changed := original.Clone()
-	changed.Path = "other.mp4"
-	if book.Edit(changed) == nil {
-		t.Fatal("replaced source path")
-	}
-	changed.Path = original.Path
-	changed.Duration++
-	if book.Edit(changed) == nil || store.writes != 2 {
+	checkMediaIdentity(t, book, original)
+	if store.writes != 2 {
 		t.Fatal("invalid operation reached storage")
 	}
 	checkClips(t, book, other, original)
@@ -126,6 +120,40 @@ func TestClipIdentity(t *testing.T) {
 	}
 	checkClips(t, book, other)
 	checkClips(t, openLibrary(t, store), other)
+}
+
+func checkMediaIdentity(t *testing.T, book *application.Library, original domain.Clip) {
+	t.Helper()
+	for _, change := range []func(*domain.Clip){
+		func(c *domain.Clip) { c.Path = "other.mp4" },
+		func(c *domain.Clip) { c.Duration++ },
+		func(c *domain.Clip) { c.Version.Size++ },
+		func(c *domain.Clip) { c.Source = domain.Display },
+		func(c *domain.Clip) { c.Created = c.Created.Add(time.Second) },
+		func(c *domain.Clip) { c.Width++ },
+		func(c *domain.Clip) { c.Height++ },
+		func(c *domain.Clip) { c.FPS++ },
+		func(c *domain.Clip) { c.Audio = !c.Audio },
+	} {
+		changed := original.Clone()
+		change(&changed)
+		if err := book.Edit(changed); err == nil {
+			t.Errorf("accepted changed media: %+v", changed)
+		}
+	}
+}
+
+func TestEditEquivalentCreationTime(t *testing.T) {
+	original := sampleClip()
+	original.Created = time.Now()
+	book := openLibrary(t, &memoryStore{clips: []domain.Clip{original}})
+	draft := original.Clone()
+	draft.Created = draft.Created.UTC()
+	draft.Title = "新标题"
+	if err := book.Edit(draft); err != nil {
+		t.Fatal(err)
+	}
+	checkClips(t, book, draft)
 }
 
 func TestClipIsolation(t *testing.T) {

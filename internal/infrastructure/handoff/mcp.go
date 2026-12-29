@@ -7,6 +7,8 @@ import (
 	"encoding/json/v2"
 	"io"
 	"time"
+
+	"github.com/doomclouds/luming-replay/internal/locales"
 )
 
 const (
@@ -42,6 +44,9 @@ type server struct {
 }
 
 func Serve(dir string, r io.Reader, w io.Writer) error {
+	if err := locales.Check(); err != nil {
+		return err
+	}
 	data, err := readPackage(dir)
 	if err != nil {
 		return err
@@ -161,7 +166,7 @@ func (s *server) initialize(params jsontext.Value) (any, *rpcError) {
 		"protocolVersion": version,
 		"capabilities":    map[string]any{"tools": map[string]any{}},
 		"serverInfo":      serverInfo(),
-		"instructions":    messages(s.data.evidence.Locale).warning,
+		"instructions":    locales.In(s.data.evidence.Locale).Text(locales.HandoffWarning),
 	}, nil
 }
 
@@ -173,7 +178,7 @@ type tool struct {
 }
 
 func (data snapshot) tools() map[string]any {
-	text := messages(data.evidence.Locale)
+	text := locales.In(data.evidence.Locale)
 	empty := map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{}}
 	frame := map[string]any{
 		"type": "object", "additionalProperties": false,
@@ -184,8 +189,8 @@ func (data snapshot) tools() map[string]any {
 	}
 	hints := map[string]bool{"readOnlyHint": true, "openWorldHint": false}
 	return map[string]any{"tools": []tool{
-		{summaryTool, text.summaryTool, empty, hints},
-		{frameTool, text.frameTool, frame, hints},
+		{summaryTool, text.Text(locales.HandoffSummaryTool), empty, hints},
+		{frameTool, text.Text(locales.HandoffFrameTool), frame, hints},
 	}}
 }
 
@@ -204,7 +209,7 @@ func (data snapshot) call(params jsontext.Value) (map[string]any, *rpcError) {
 		if !emptyArgs(call.Arguments) {
 			return nil, invalid
 		}
-		return map[string]any{"content": []map[string]string{{"type": "text", "text": data.evidence.summary()}}}, nil
+		return map[string]any{"content": []map[string]string{{"type": "text", "text": data.summary}}}, nil
 	case frameTool:
 		var args struct {
 			Index int `json:"index"`
@@ -226,8 +231,9 @@ func emptyArgs(args jsontext.Value) bool {
 
 func (data snapshot) frame(index int) map[string]any {
 	at := time.Duration(data.evidence.Frames[index-1].TimeNS)
+	warning := locales.In(data.evidence.Locale).Text(locales.HandoffWarning)
 	return map[string]any{"content": []map[string]string{
-		{"type": "text", "text": messages(data.evidence.Locale).warning + at.String()},
+		{"type": "text", "text": warning + at.String()},
 		{"type": "image", "mimeType": "image/jpeg", "data": base64.StdEncoding.EncodeToString(data.images[index-1])},
 	}}
 }

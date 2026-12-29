@@ -26,7 +26,7 @@ func requestSingleInstance(profile string) bool {
 
 func lockProfile(profile string) (*os.File, error) {
 	if !filepath.IsAbs(profile) {
-		return nil, errors.New("本机配置目录必须为绝对路径")
+		return nil, errors.New("configuration path must be absolute")
 	}
 	if err := os.MkdirAll(profile, 0700); err != nil {
 		return nil, err
@@ -37,7 +37,7 @@ func lockProfile(profile string) (*os.File, error) {
 	}
 	info, err := file.Stat()
 	if err == nil && !info.Mode().IsRegular() {
-		err = errors.New("客户端锁文件类型无效")
+		err = errors.New("invalid application lock file")
 	}
 	if err != nil {
 		return nil, errors.Join(err, file.Close())

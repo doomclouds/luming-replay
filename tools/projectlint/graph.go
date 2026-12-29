@@ -17,6 +17,7 @@ const (
 	graphServer = modulePrefix + project.ServerEntry
 	graphRoot   = modulePrefix + "internal/"
 	graphMyGo   = "github.com/egoist/mygo"
+	i18nLink    = graphMyGo + "/internal/i18nlink"
 )
 
 type dependencyGraph map[string][]string
@@ -126,13 +127,13 @@ func (g dependencyGraph) violation(source string) []string {
 		current := queue[0]
 		queue = queue[1:]
 		for _, dep := range g[current] {
+			if forbiddenDependency(source, current, dep) {
+				return append(dependencyPath(parents, current), dep)
+			}
 			if _, seen := parents[dep]; seen {
 				continue
 			}
 			parents[dep] = current
-			if forbiddenDependency(source, dep) {
-				return dependencyPath(parents, dep)
-			}
 			if len(g[dep]) > 0 {
 				queue = append(queue, dep)
 			}
@@ -164,7 +165,7 @@ func inPackages(name string, roots ...string) bool {
 	return false
 }
 
-func forbiddenDependency(source, dep string) bool {
+func forbiddenDependency(source, current, dep string) bool {
 	if inPackage(dep, mygoPlugin) {
 		return true
 	}
@@ -174,7 +175,7 @@ func forbiddenDependency(source, dep string) bool {
 	layers := project.Layers()
 	from := layers[strings.TrimPrefix(source, modulePrefix)]
 	if inPackage(dep, graphMyGo) {
-		return from != project.Desktop && from != project.DesktopBootstrap
+		return forbiddenMyGo(from, current, dep)
 	}
 	if !strings.HasPrefix(dep, graphRoot) {
 		return false
@@ -184,6 +185,23 @@ func forbiddenDependency(source, dep string) bool {
 		return false
 	}
 	return !from.Allows(to)
+}
+
+func forbiddenMyGo(from project.Layer, current, dep string) bool {
+	if from == project.Locales || from == project.Handoff {
+		return !localeImport(current, dep)
+	}
+	if from == project.DesktopBootstrap {
+		return false
+	}
+	if !from.IsDesktop() {
+		return true
+	}
+	return !inPackage(current, graphMyGo) && !localeImport(current, dep) && !containsPath(policy(from).external, dep)
+}
+
+func localeImport(current, dep string) bool {
+	return current == graphRoot+"locales" && dep == i18nLibrary || current == i18nLibrary && dep == i18nLink
 }
 
 func forbiddenSQL(source string) bool {

@@ -11,57 +11,36 @@ import (
 
 const (
 	MaxTitle    = 160
-	MaxMarks    = 512
-	MaxLength   = 480
-	MaxFocus    = 60
 	MaxClips    = 1000
 	MaxDuration = 12 * time.Hour
 )
 
 var (
-	ErrTitle  = errors.New("invalid title")
-	ErrSource = errors.New("invalid recording source")
-	ErrTrim   = errors.New("invalid trim range")
-	ErrMark   = errors.New("invalid marker")
-	ErrStyle  = errors.New("invalid presentation style")
-	ErrMedia  = errors.New("invalid video format or dimensions")
-	ErrLimit  = errors.New("library capacity reached")
-	ErrFocus  = errors.New("too many camera positions")
+	ErrTitle = errors.New("invalid title")
+	ErrSave  = errors.New("could not save recording library")
+	ErrTrim  = errors.New("invalid trim range")
+	ErrMedia = errors.New("invalid video format or dimensions")
+	ErrLimit = errors.New("library capacity reached")
 )
 
-func (s Source) Valid() bool {
-	if s.Handle == 0 || s.Width < 2 || s.Height < 2 {
-		return false
-	}
-	switch s.Kind {
-	case Window:
-		return s.PID != 0
-	case Display, Region:
-		return true
-	default:
-		return false
-	}
+var ErrSourceChanged = errors.New("source video changed since import")
+
+type SourceVersion struct {
+	Size, ModifiedNS int64
+	ID               string
 }
 
-func (r Rect) Fits(s Source) bool {
-	return r.X >= 0 && r.Y >= 0 && r.Width >= 2 && r.Height >= 2 &&
-		r.X <= s.Width-r.Width && r.Y <= s.Height-r.Height
-}
-
-func (c Capture) Validate() error {
-	if !c.Source.Valid() || c.Source.Kind == Region && !c.Area.Fits(c.Source) {
-		return ErrSource
-	}
-	if c.Encoder != Software && c.Encoder != Intel {
-		return errors.New("unsupported video encoder")
-	}
-	if !slices.Contains([]int{24, 30, 60}, c.FPS) {
-		return errors.New("unsupported recording rate")
-	}
-	if strings.ContainsAny(c.Audio, "\x00\r\n") || len(c.Audio) > 1024 {
-		return errors.New("invalid input device")
-	}
-	return nil
+type Clip struct {
+	ID, Title, Path, Source string
+	Version                 SourceVersion
+	Created                 time.Time
+	Duration                time.Duration
+	Width, Height           int
+	FPS                     float64
+	Audio                   bool
+	In, Out                 time.Duration
+	Marks                   []Mark
+	Style                   Style
 }
 
 func validID(id string) bool {
@@ -71,49 +50,6 @@ func validID(id string) bool {
 func validLine(value string, limit int) bool {
 	return utf8.ValidString(value) && strings.TrimSpace(value) == value &&
 		!strings.ContainsAny(value, "\x00\r\n") && utf8.RuneCountInString(value) <= limit
-}
-
-func (m Mark) valid(d time.Duration) bool {
-	if !validID(m.ID) || m.At < 0 || m.At > d || !validLine(m.Text, MaxLength) {
-		return false
-	}
-	return slices.Contains([]string{Note, Click, Focus}, m.Kind) &&
-		m.X >= 0 && m.X <= 1 && m.Y >= 0 && m.Y <= 1
-}
-
-func (c Clip) checkMarks() error {
-	if len(c.Marks) > MaxMarks {
-		return ErrMark
-	}
-	ids := make(map[string]bool, len(c.Marks))
-	focus := 0
-	for _, m := range c.Marks {
-		if ids[m.ID] || !m.valid(c.Duration) {
-			return ErrMark
-		}
-		ids[m.ID] = true
-		if m.Kind != Note {
-			focus++
-		}
-	}
-	if focus > MaxFocus {
-		return ErrFocus
-	}
-	return nil
-}
-
-func (s Style) valid() bool {
-	if s.Padding < 0 || s.Padding > 15 {
-		return false
-	}
-	switch s.Backdrop {
-	case Original:
-		return s.Padding == 0
-	case Dusk, Lagoon, Graphite:
-		return true
-	default:
-		return false
-	}
 }
 
 func (c Clip) identity() error {
@@ -158,6 +94,13 @@ func (c Clip) ValidMedia() bool {
 		c.FPS >= 1.0/MaxDuration.Seconds() && c.FPS <= 240
 }
 
+func (c Clip) PreviewWidth(pixels int) int {
+	if c.Height < 2 || c.Width < 2 {
+		return 0
+	}
+	return max(2, min(pixels, c.Width, pixels*c.Width/c.Height))
+}
+
 func (c Clip) Clone() Clip {
 	c.Marks = slices.Clone(c.Marks)
 	return c
@@ -178,38 +121,4 @@ func Validate(clips []Clip) error {
 		ids[c.ID] = true
 	}
 	return nil
-}
-
-func smooth(x float64) float64 {
-	x = max(0, min(1, x))
-	return x * x * (3 - 2*x)
-}
-
-func (c Clip) contains(at time.Duration) bool { return at >= c.In && at <= c.Out }
-
-func Camera(c Clip, at time.Duration) (zoom, x, y float64) {
-	var weight float64
-	if !c.Style.Zoom || !c.contains(at) {
-		return 1, 0.5, 0.5
-	}
-	for _, m := range c.Marks {
-		if m.Kind == Note || !c.contains(m.At) {
-			continue
-		}
-		delta := at - m.At
-		if delta <= -350*time.Millisecond || delta >= 1250*time.Millisecond {
-			continue
-		}
-		dt := delta.Seconds()
-		w := smooth((dt+0.35)/0.35) * smooth((1.25-dt)/0.45)
-		x += m.X * w
-		y += m.Y * w
-		weight += w
-	}
-	if weight == 0 {
-		return 1, 0.5, 0.5
-	}
-	zoom = 1 + 0.65*math.Min(1, weight)
-	edge := 0.5 / zoom
-	return zoom, max(edge, min(1-edge, x/weight)), max(edge, min(1-edge, y/weight))
 }

@@ -33,19 +33,25 @@ func TestRollingResume(t *testing.T) {
 	if len(take.Marks) != 2 || take.Marks[0].At < 20*time.Second || take.Marks[1].At > window {
 		t.Fatalf("incorrect marker offset %v", take.Marks)
 	}
-	if take.Marks[1].At-take.Marks[0].At != events.second-events.first {
+	if len(events.markTimes) != 2 {
+		t.Fatalf("missing mark acknowledgements: %v", events.markTimes)
+	}
+	firstMark, secondMark := events.markTimes[0], events.markTimes[1]
+	if take.Marks[1].At-take.Marks[0].At != secondMark-firstMark {
 		t.Fatalf("marker interval shifted: %v", take.Marks)
 	}
 	offset := events.end - window
-	if take.Marks[0].At != events.first-offset || take.Marks[1].At != events.second-offset {
+	if take.Marks[0].At != firstMark-offset || take.Marks[1].At != secondMark-offset {
 		t.Fatalf("incorrect crop origin %s: %v", offset, take.Marks)
 	}
 	checkCleanup(t, dir, 1)
 }
 
 type replayCommands struct {
-	commands                   chan domain.Command
-	paused, first, second, end time.Duration
+	commands            chan domain.Command
+	paused, end         time.Duration
+	pauseSent, stopSent bool
+	markTimes           []time.Duration
 }
 
 func (e *replayCommands) report(p domain.Progress) {
@@ -53,14 +59,18 @@ func (e *replayCommands) report(p domain.Progress) {
 	case p.Finishing:
 		e.end = p.Elapsed
 	case p.Paused:
-		e.paused = p.Elapsed
-		e.commands <- domain.Resume
-	case e.first == 0 && p.Elapsed >= 62*time.Second:
-		e.first = p.Elapsed
+		if e.paused == 0 {
+			e.paused = p.Elapsed
+			e.commands <- domain.Resume
+		}
+	case p.Flags > len(e.markTimes):
+		e.markTimes = append(e.markTimes, p.Elapsed)
+	case !e.pauseSent && p.Elapsed >= 62*time.Second:
+		e.pauseSent = true
 		e.commands <- domain.Flag
 		e.commands <- domain.Pause
-	case e.paused != 0 && p.Elapsed > e.paused && p.Ready && e.second == 0:
-		e.second = p.Elapsed
+	case e.paused != 0 && p.Ready && !e.stopSent:
+		e.stopSent = true
 		e.commands <- domain.Flag
 		e.commands <- domain.Stop
 	}

@@ -64,6 +64,13 @@ linters:
             - "github.com/doomclouds/luming-replay/internal/domain$"
             - "github.com/doomclouds/luming-replay/internal/infrastructure/av$"
             - "github.com/doomclouds/luming-replay/internal/infrastructure/media$"
+        locales:
+          list-mode: strict
+          files: ["**/internal/locales/**"]
+          allow:
+            - "$gostd"
+            - "github.com/doomclouds/luming-replay/internal/locales$"
+            - "github.com/egoist/mygo/i18n$"
         handoff:
           list-mode: strict
           files: ["**/internal/infrastructure/handoff/**"]
@@ -71,6 +78,7 @@ linters:
             - "$gostd"
             - "github.com/doomclouds/luming-replay/internal/domain$"
             - "github.com/doomclouds/luming-replay/internal/infrastructure/handoff$"
+            - "github.com/doomclouds/luming-replay/internal/locales$"
         application:
           list-mode: strict
           files: ["**/internal/application/**"]
@@ -114,16 +122,98 @@ linters:
             - "github.com/doomclouds/luming-replay/internal/infrastructure/handoff$"
         desktop:
           list-mode: strict
-          files: ["**/internal/desktop/**"]
+          files: ["**/internal/desktop/*.go"]
           allow:
             - "$gostd"
             - "github.com/doomclouds/luming-replay/internal/desktop$"
-            - "github.com/doomclouds/luming-replay/internal/application$"
+            - "github.com/doomclouds/luming-replay/internal/locales$"
             - "github.com/doomclouds/luming-replay/internal/domain$"
-            - "github.com/egoist/mygo$"
+            - "github.com/doomclouds/luming-replay/internal/desktop/view$"
+            - "github.com/doomclouds/luming-replay/internal/desktop/library$"
+            - "github.com/doomclouds/luming-replay/internal/desktop/recording$"
+            - "github.com/doomclouds/luming-replay/internal/desktop/editor$"
+            - "github.com/doomclouds/luming-replay/internal/application$"
             - "github.com/egoist/mygo/ui$"
             - "github.com/egoist/mygo/audio$"
+            - "github.com/egoist/mygo$"
             - "github.com/egoist/mygo/i18n$"
+        view:
+          list-mode: strict
+          files: ["**/internal/desktop/view/*.go"]
+          allow:
+            - "$gostd"
+            - "github.com/doomclouds/luming-replay/internal/desktop/view$"
+            - "github.com/doomclouds/luming-replay/internal/locales$"
+            - "github.com/doomclouds/luming-replay/internal/domain$"
+            - "github.com/egoist/mygo/ui$"
+            - "github.com/egoist/mygo/audio$"
+            - "github.com/egoist/mygo$"
+            - "github.com/egoist/mygo/i18n$"
+        library:
+          list-mode: strict
+          files: ["**/internal/desktop/library/*.go"]
+          allow:
+            - "$gostd"
+            - "github.com/doomclouds/luming-replay/internal/desktop/library$"
+            - "github.com/doomclouds/luming-replay/internal/locales$"
+            - "github.com/doomclouds/luming-replay/internal/domain$"
+            - "github.com/doomclouds/luming-replay/internal/desktop/view$"
+            - "github.com/doomclouds/luming-replay/internal/application$"
+            - "github.com/egoist/mygo/ui$"
+            - "github.com/egoist/mygo/audio$"
+            - "github.com/egoist/mygo$"
+            - "github.com/egoist/mygo/i18n$"
+        recording:
+          list-mode: strict
+          files: ["**/internal/desktop/recording/*.go"]
+          allow:
+            - "$gostd"
+            - "github.com/doomclouds/luming-replay/internal/desktop/recording$"
+            - "github.com/doomclouds/luming-replay/internal/locales$"
+            - "github.com/doomclouds/luming-replay/internal/domain$"
+            - "github.com/doomclouds/luming-replay/internal/desktop/view$"
+            - "github.com/doomclouds/luming-replay/internal/application$"
+            - "github.com/egoist/mygo/ui$"
+            - "github.com/egoist/mygo/audio$"
+            - "github.com/egoist/mygo$"
+            - "github.com/egoist/mygo/i18n$"
+        editor:
+          list-mode: strict
+          files: ["**/internal/desktop/editor/*.go"]
+          allow:
+            - "$gostd"
+            - "github.com/doomclouds/luming-replay/internal/desktop/editor$"
+            - "github.com/doomclouds/luming-replay/internal/locales$"
+            - "github.com/doomclouds/luming-replay/internal/domain$"
+            - "github.com/doomclouds/luming-replay/internal/desktop/view$"
+            - "github.com/doomclouds/luming-replay/internal/desktop/editor/timeline$"
+            - "github.com/doomclouds/luming-replay/internal/desktop/editor/playback$"
+            - "github.com/doomclouds/luming-replay/internal/application$"
+            - "github.com/egoist/mygo/ui$"
+            - "github.com/egoist/mygo/audio$"
+            - "github.com/egoist/mygo$"
+            - "github.com/egoist/mygo/i18n$"
+        timeline:
+          list-mode: strict
+          files: ["**/internal/desktop/editor/timeline/*.go"]
+          allow:
+            - "$gostd"
+            - "github.com/doomclouds/luming-replay/internal/desktop/editor/timeline$"
+            - "github.com/doomclouds/luming-replay/internal/locales$"
+            - "github.com/doomclouds/luming-replay/internal/domain$"
+            - "github.com/egoist/mygo/ui$"
+        playback:
+          list-mode: strict
+          files: ["**/internal/desktop/editor/playback/*.go"]
+          allow:
+            - "$gostd"
+            - "github.com/doomclouds/luming-replay/internal/desktop/editor/playback$"
+            - "github.com/doomclouds/luming-replay/internal/locales$"
+            - "github.com/doomclouds/luming-replay/internal/domain$"
+            - "github.com/doomclouds/luming-replay/internal/desktop/view$"
+            - "github.com/doomclouds/luming-replay/internal/application$"
+            - "github.com/egoist/mygo/ui$"
+            - "github.com/egoist/mygo/audio$"
     dupl:
       threshold: 100
     errcheck:

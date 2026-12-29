@@ -120,6 +120,82 @@ func TestReplayLayersGraph(t *testing.T) {
 	}
 }
 
+func TestLocaleGraph(t *testing.T) {
+	const (
+		locales = graphRoot + "locales"
+		handoff = graphRoot + "infrastructure/handoff"
+		bridge  = "third/bridge"
+	)
+	graph := dependencyGraph{
+		graphClient: {handoff},
+		handoff:     {locales},
+		locales:     {i18nLibrary},
+		i18nLibrary: {i18nLink},
+	}
+	if path := graph.shortestViolation([]string{graphClient, handoff, locales}); len(path) != 0 {
+		t.Fatalf("valid locale dependency rejected: %v", path)
+	}
+	graph[handoff] = []string{locales, bridge}
+	for _, target := range []string{i18nLibrary, i18nLink, uiLibrary, graphMyGo} {
+		graph[bridge] = []string{target}
+		if path := graph.violation(handoff); len(path) != 3 || path[2] != target {
+			t.Fatalf("unexpected MCP dependency path for %s: %v", target, path)
+		}
+	}
+	graph[handoff] = []string{locales}
+	graph[i18nLink] = []string{bridge}
+	graph[bridge] = []string{uiLibrary}
+	for _, source := range []string{locales, handoff} {
+		if path := graph.violation(source); len(path) == 0 || path[len(path)-1] != uiLibrary {
+			t.Fatalf("indirect UI dependency escaped detection from %s: %v", source, path)
+		}
+	}
+}
+
+func TestWorkspaceGraph(t *testing.T) {
+	const (
+		root        = graphRoot + "desktop"
+		view        = root + "/view"
+		library     = root + "/library"
+		recording   = root + "/recording"
+		editor      = root + "/editor"
+		timeline    = editor + "/timeline"
+		playback    = editor + "/playback"
+		application = graphRoot + "application"
+	)
+	graph := dependencyGraph{
+		graphClient:           {root},
+		root:                  {view, library, recording, editor},
+		view:                  {graphRoot + "domain", graphRoot + "locales", uiLibrary},
+		library:               {view, application},
+		recording:             {view, application},
+		editor:                {timeline, playback, view},
+		timeline:              {graphRoot + "domain", graphRoot + "locales", uiLibrary},
+		playback:              {view, application, audioLibrary, uiLibrary},
+		uiLibrary:             {i18nLibrary},
+		graphRoot + "locales": {i18nLibrary},
+		i18nLibrary:           {i18nLink},
+		application:           {graphRoot + "domain"},
+	}
+	sources := []string{graphClient, root, view, library, recording, editor, timeline, playback}
+	if bad := graph.shortestViolation(sources); len(bad) != 0 {
+		t.Fatalf("valid composition rejected: %v", bad)
+	}
+	for _, pair := range [][2]string{
+		{view, application}, {library, recording}, {recording, library}, {editor, recording},
+		{timeline, view}, {timeline, application}, {timeline, audioLibrary}, {timeline, graphMyGo},
+		{playback, timeline}, {playback, graphMyGo}, {playback, library}, {library, timeline},
+		{root, graphRoot + storage}, {editor, graphRoot + storage}, {view, mygoPlugin}, {application, view},
+	} {
+		source, target := pair[0], pair[1]
+		graph[source] = []string{"third/bridge"}
+		graph["third/bridge"] = []string{target}
+		if path := graph.violation(source); len(path) != 3 || path[2] != target {
+			t.Fatalf("forbidden dependency from %s to %s escaped detection: %v", source, target, path)
+		}
+	}
+}
+
 func TestGraphReportsShortestPlatformChain(t *testing.T) {
 	target := graphMyGo + "/plugins/automation"
 	edges := "vendor/long false vendor/next\nvendor/next false " + target + "\n" +

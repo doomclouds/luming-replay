@@ -11,19 +11,55 @@
     "TestReadOnlyLibrary",
     "TestRecordedMarks",
     "TestRecordingIngestFailure",
-    "TestCanceledImport"
+    "TestCanceledImport",
+    "TestPublishedRecordingCleanupFailure",
+    "TestUnpublishedRecordingFailure"
   ],
   "github.com/doomclouds/luming-replay/internal/desktop": [
     "TestCatalogComplete",
+    "TestTranslationSteadyState"
+  ],
+  "github.com/doomclouds/luming-replay/internal/desktop/editor": [
+    "TestPinHandoff",
+    "TestIssueTimeRetained",
+    "TestHistoryIsolatesMarksOnWrite",
+    "TestSeekInvalidatesBundle"
+  ],
+  "github.com/doomclouds/luming-replay/internal/desktop/editor/playback": [
+    "TestSoundDecoderCancellation",
+    "TestStillFrameOwnership",
+    "TestPlaybackBufferReturn",
+    "TestPausedFrameAndComparison",
+    "TestComparisonStartsTogether",
+    "TestCanceledComparisonStartup"
+  ],
+  "github.com/doomclouds/luming-replay/internal/desktop/editor/timeline": [
     "TestStudioSizing",
     "TestStudioTrim",
     "TestStudioPlayback",
     "TestStudioScrub",
     "TestStudioKeyboardFocus",
     "TestStudioCompare",
+    "TestStudioZoomSeek",
+    "TestStudioZoomRatio",
+    "TestStudioDifferentRatios",
+    "TestStudioFrameStep",
+    "TestStudioTimecode",
+    "TestStudioPinPreview",
+    "TestStudioCompareActions",
+    "TestPinProjection"
+  ],
+  "github.com/doomclouds/luming-replay/internal/desktop/library": [
+    "TestBoundedPosters"
+  ],
+  "github.com/doomclouds/luming-replay/internal/desktop/recording": [
     "TestAreaDrag",
     "TestAreaPixels",
-    "TestSoundDecoderCancellation"
+    "TestAreaPortrait",
+    "TestAreaClamp",
+    "TestStopRemainsAvailable",
+    "TestSameTitleSources",
+    "TestFlagFeedback"
   ],
   "github.com/doomclouds/luming-replay/internal/domain": [
     "TestClipBoundaries",
@@ -45,7 +81,12 @@
     "TestRejectCamera",
     "TestX11Input",
     "TestMacRegionFilter",
-    "TestScreenOnlyOptions"
+    "TestScreenOnlyOptions",
+    "TestRollingResume",
+    "TestCaptureRecovery",
+    "TestRollingFailureCleanup",
+    "TestLatestCaptureProgress",
+    "TestFlagRejections"
   ],
   "github.com/doomclouds/luming-replay/internal/infrastructure/handoff": [
     "TestBundleScope",
@@ -53,7 +94,10 @@
     "TestFrameBoundary",
     "TestBundleFailure",
     "TestMCPReadOnly",
-    "TestMCPInvalidPackage"
+    "TestMCPInvalidPackage",
+    "TestSourcePathSpelling",
+    "TestUnrelatedPathsPreserved",
+    "TestMCPRejectsChangedSummary"
   ],
   "github.com/doomclouds/luming-replay/internal/infrastructure/media": [
     "TestProbeAndFrame",
@@ -67,7 +111,16 @@
     "TestExportCleanup",
     "TestRejectPlaylist",
     "TestPreviewAudioSelection",
-    "TestPreviewAudioCancellation"
+    "TestPreviewAudioCancellation",
+    "TestFilmstrip",
+    "TestSourceChanged",
+    "TestSourceChangesDuringExport",
+    "TestReuseOnlyTimestampIndex",
+    "TestCursorFrame",
+    "TestCursorTimeBase",
+    "TestExportRace",
+    "TestAudioSampleBoundary",
+    "TestPlayLastFrame"
   ],
   "github.com/doomclouds/luming-replay/internal/infrastructure/storage": [
     "TestRejectDamagedFile",
@@ -81,7 +134,9 @@
     "TestNativeClipsAcrossRestart",
     "TestNativeCorruptProfilePreserved",
     "TestNativeSingleInstance",
-    "TestNativeIndependentProfiles"
+    "TestNativeIndependentProfiles",
+    "TestNativeWorkbench",
+    "TestNativePinAndLocales"
   ],
   "github.com/doomclouds/luming-replay/tests/integration": [
     "TestClipsAcrossRestart",
@@ -100,6 +155,12 @@
     "TestPolicyChanges",
     "TestPolicyAdditions",
     "TestAuditRejectsUnapprovedInput"
+  ],
+  "github.com/doomclouds/luming-replay/tools/localize": [
+    "TestCatalogSync",
+    "TestCatalogValidation",
+    "TestLanguageFiles",
+    "TestStableBindings"
   ],
   "github.com/doomclouds/luming-replay/tools/projectlint": [
     "TestCheckSources",
@@ -120,7 +181,13 @@
     "TestLayerRegistration",
     "TestGraphRejectsUnlinkedAutomation",
     "TestReplayLayers",
-    "TestReplayLayersGraph"
+    "TestReplayLayersGraph",
+    "TestLocaleLayer",
+    "TestLocaleGraph",
+    "TestCatalogEmbed",
+    "TestCatalogDirectoryRejected",
+    "TestWorkspaceLayers",
+    "TestWorkspaceGraph"
   ],
   "github.com/doomclouds/luming-replay/tools/quality": [
     "TestRequireExecutedTests",

@@ -16,6 +16,7 @@ type window struct {
 }
 
 type node struct {
+	Bounds                 struct{ X, Y, Width, Height float64 }
 	ID, Role, Label, Value string
 	States, Actions        []string
 }

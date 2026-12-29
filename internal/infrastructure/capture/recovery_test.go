@@ -22,13 +22,16 @@ func interrupted(t *testing.T, rolling bool) (string, error) {
 	defer cancel()
 	commands := make(chan domain.Command, 2)
 	vanished := errors.New("selected source disappeared")
+	var pauseSent, resumeSent bool
 	_, err := r.Record(ctx, cfg, output, commands, func(p domain.Progress) {
-		if p.Paused {
+		if p.Paused && !resumeSent {
+			resumeSent = true
 			r.desktop.prepare = func(context.Context, domain.Capture) (input, error) { return input{}, vanished }
 			commands <- domain.Resume
 			return
 		}
-		if p.Ready {
+		if p.Ready && !pauseSent {
+			pauseSent = true
 			commands <- domain.Pause
 		}
 	})
@@ -91,20 +94,27 @@ func TestCaptureMergeFailure(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
 	commands := make(chan domain.Command, 2)
-	var paused bool
-	_, err := r.Record(ctx, cfg, output, commands, func(p domain.Progress) {
-		if p.Paused {
-			paused = true
+	var pauseSent, resumeSent, stopSent bool
+	react := func(p domain.Progress) {
+		switch {
+		case p.Paused && !resumeSent:
+			resumeSent = true
 			blockMerge(t, dir)
 			commands <- domain.Resume
-			return
-		}
-		if p.Ready && paused {
-			commands <- domain.Stop
-		} else if p.Ready {
+		case p.Ready && !pauseSent:
+			pauseSent = true
 			commands <- domain.Pause
+		case p.Ready && !p.Paused && resumeSent && !stopSent:
+			stopSent = true
+			commands <- domain.Stop
 		}
-	})
+	}
+	_, err := r.Record(ctx, cfg, output, commands, react)
+	checkMergeError(t, dir, err)
+}
+
+func checkMergeError(t *testing.T, dir string, err error) {
+	t.Helper()
 	if err == nil || !strings.Contains(err.Error(), "merge recording") {
 		t.Fatalf("expected failed merge: %v", err)
 	}

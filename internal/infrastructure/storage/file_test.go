@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/doomclouds/luming-replay/internal/domain"
 	"github.com/doomclouds/luming-replay/internal/infrastructure/storage"
 )
 
@@ -12,13 +13,19 @@ func TestRejectDamagedFile(t *testing.T) {
 	store, root := openStore(t)
 	const path = "library.json"
 	for _, bad := range []string{"", "null", "[", "[{}]", "[{\"ID\":\"x\"}]", "[{\"ID\":\"x\",\"ID\":\"y\"}]"} {
+		if err := root.WriteFile(path, []byte("[]"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.Load(); err != nil {
+			t.Fatal(err)
+		}
 		if err := root.WriteFile(path, []byte(bad), 0600); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := store.Load(); err == nil {
 			t.Errorf("accepted %q", bad)
 		}
-		if err := store.Save(nil); err == nil {
+		if err := store.Save([]domain.Clip{}); err == nil {
 			t.Errorf("overwrote %q", bad)
 		}
 		got, readErr := root.ReadFile(path)
@@ -34,17 +41,22 @@ func TestRejectStaleSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	const path = "library.json"
-	if err := root.WriteFile(path, []byte("invalid"), 0600); err != nil {
+	if err := store.Save([]domain.Clip{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Save(nil); err == nil {
+	const newer = "[]\n"
+	if err := root.WriteFile(path, []byte(newer), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save([]domain.Clip{}); err == nil {
 		t.Fatal("overwrote newer file")
 	}
 	data, err := root.ReadFile(path)
-	if err != nil || string(data) != "invalid" {
+	if err != nil || string(data) != newer {
 		t.Fatal("changed file", err)
 	}
 }
+
 func openStore(t *testing.T) (*storage.Store, *os.Root) {
 	t.Helper()
 	dir := t.TempDir()

@@ -33,9 +33,9 @@ func encoder(clip domain.Clip, req domain.Render) ([]string, error) {
 		return nil, errors.New("unsupported encoder")
 	}
 	if clip.Audio && !clip.Style.Muted {
-		filter := fmt.Sprintf("atrim=start=%.9f:end=%.9f,asetpts=PTS-%.9f/TB",
-			clip.In.Seconds(), clip.Out.Seconds(), clip.In.Seconds())
-		return append(args, "-map", "0:a:0", "-af", filter, "-c:a", "aac", "-b:a", "192k"), nil
+		filter := audioFilter(clip.In, clip.Out)
+		return append(args, "-map", "0:a:0", "-af", filter, "-c:a", "aac", "-b:a", "192k",
+			"-movie_timescale", strconv.Itoa(playbackRate)), nil
 	}
 	return append(args, "-an"), nil
 }
@@ -91,7 +91,7 @@ func publish(ctx context.Context, clip domain.Clip, destination string, plan ren
 		return err
 	}
 	if _, err = os.Lstat(path); err == nil {
-		return os.ErrExist
+		return errors.Join(domain.ErrExistingFile, os.ErrExist)
 	}
 	if !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -123,7 +123,11 @@ func publish(ctx context.Context, clip domain.Clip, destination string, plan ren
 	if err = ctx.Err(); err != nil {
 		return err
 	}
-	return os.Link(temp, path)
+	err = os.Link(temp, path)
+	if errors.Is(err, os.ErrExist) {
+		return errors.Join(domain.ErrExistingFile, err)
+	}
+	return err
 }
 
 type progressWriter struct {

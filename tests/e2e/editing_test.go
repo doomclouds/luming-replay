@@ -74,6 +74,7 @@ func (app *application) playAndPause() {
 
 func (app *application) requirePlayhead(want string) {
 	app.t.Helper()
+	app.find(want, "text")
 	if got := app.playhead(); got != want {
 		app.t.Fatalf("playhead %s, want %s", got, want)
 	}

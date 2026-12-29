@@ -76,7 +76,7 @@ func TestReplayLayers(t *testing.T) {
 		{av, []string{"context", "os/exec", "syscall", "time"}, []string{"internal/domain", "os", capture}, "L08"},
 		{capture, []string{av, "internal/domain", purego, "encoding/csv"}, []string{media, handoff, "image"}, "L08"},
 		{media, []string{av, "internal/domain", "image/png", "encoding/binary"}, []string{capture, purego}, "L08"},
-		{handoff, []string{"internal/domain", "image/draw", "encoding/base64", "encoding/json/jsontext"},
+		{handoff, []string{"internal/domain", "image/draw", "encoding/base64", "encoding/json/jsontext", "regexp"},
 			[]string{av, media, "os/exec"}, "L08"},
 	} {
 		name := tc.source + "/code.go"
@@ -93,6 +93,82 @@ func TestReplayLayers(t *testing.T) {
 	checkDependency(t, media+"/probe.go", "encoding/json/jsontext", "", "L08")
 	checkDependency(t, "internal/desktop/view_windows.go", `internal/infrastructure\x2fmedia`, ". ", "L06")
 	checkDependency(t, capture+"/native_windows.go", purego+"/internal", "wrapper ", "L08")
+}
+
+func TestLocaleLayer(t *testing.T) {
+	const (
+		locales = "internal/locales"
+		handoff = "internal/infrastructure/handoff"
+	)
+	for _, source := range []string{"internal/desktop", handoff} {
+		checkDependency(t, source+"/code.go", locales, "", "")
+	}
+	checkDependency(t, locales+"/catalog.go", i18nLibrary, "", "")
+	checkDependency(t, catalogFile, "embed", "", "")
+	checkDependency(t, catalogFile, "fmt", "", "")
+	checkDependency(t, locales+"/catalog.go", "embed", "", "L13")
+	checkDependency(t, locales+"/locale_test.go", "embed", "", "L13")
+	checkDependency(t, "internal/desktop/view.go", "embed", "", "L06")
+	checkDependency(t, handoff+"/mcp.go", "embed", "", "L08")
+	checkDependency(t, locales+"/catalog_test.go", "testing", "", "")
+	checkDependency(t, locales+"/catalog_test.go", locales, "", "")
+	for _, target := range []string{graphMyGo, uiLibrary, graphMyGo + "/audio", i18nLink, "internal/domain", "os"} {
+		checkDependency(t, locales+"/catalog.go", target, "", "L13")
+		checkDependency(t, locales+"/catalog_windows.go", target, "alias ", "L13")
+	}
+	checkDependency(t, locales+"/catalog.go", `github.com/egoist/mygo\x2fui`, "_ ", "L13")
+	checkDependency(t, handoff+"/mcp.go", i18nLibrary, ".", "L08")
+	checkDependency(t, handoff+"/mcp.go", `github.com/egoist/mygo\x2fi18n`, "lang ", "L08")
+	checkDependency(t, handoff+"/mcp.go", uiLibrary, "_ ", "L08")
+	checkDependency(t, "cmd/app/main.go", locales, "", "L11")
+	checkDependency(t, "internal/application/use.go", locales, "", "L04")
+	checkDependency(t, "internal/domain/value.go", locales, "", "L02")
+	checkDependency(t, "internal/infrastructure/media/probe.go", locales, "", "L08")
+}
+
+func TestWorkspaceLayers(t *testing.T) {
+	const (
+		root        = "internal/desktop"
+		view        = root + "/view"
+		library     = root + "/library"
+		recording   = root + "/recording"
+		editor      = root + "/editor"
+		timeline    = editor + "/timeline"
+		playback    = editor + "/playback"
+		application = "internal/application"
+	)
+	for _, tc := range []struct {
+		source  string
+		allowed []string
+		denied  []string
+	}{
+		{root, []string{view, library, recording, editor}, []string{timeline, playback}},
+		{view, []string{uiLibrary}, []string{application, library, recording, editor}},
+		{library, []string{view, application, i18nLibrary}, []string{recording, editor, timeline, playback}},
+		{recording, []string{view, application, graphMyGo}, []string{library, editor, timeline, playback}},
+		{editor, []string{view, application, timeline, playback}, []string{library, recording}},
+		{timeline, []string{uiLibrary}, []string{view, application, playback, audioLibrary, graphMyGo, i18nLibrary}},
+		{playback, []string{view, application, uiLibrary, audioLibrary}, []string{timeline, graphMyGo, i18nLibrary}},
+	} {
+		name := tc.source + "/panel.go"
+		checkDependency(t, name, "internal/domain", "", "")
+		checkDependency(t, name, "internal/locales", "", "")
+		checkDependency(t, tc.source+"/panel_test.go", tc.source, "", "")
+		for _, target := range tc.allowed {
+			checkDependency(t, name, target, "", "")
+		}
+		for _, target := range append(tc.denied, "internal/"+storage) {
+			checkDependency(t, name, target, "", "L06")
+			checkDependency(t, tc.source+"/panel_windows_test.go", target, "renamed ", "L06")
+			checkDependency(t, name, strings.ReplaceAll(target, "desktop/", `desktop\x2f`), "_ ", "L06")
+		}
+	}
+	for _, target := range []string{view, library, recording, editor, timeline, playback} {
+		checkDependency(t, "cmd/app/main.go", target, "alias ", "L11")
+	}
+	checkDependency(t, "cmd/app/main.go", root, "", "")
+	checkDependency(t, editor+"/extra/panel.go", uiLibrary, "", "L11")
+	checkDependency(t, timeline+"/panel.go", mygoPlugin, "_ ", "L12")
 }
 
 func TestDatabaseAdapterBoundary(t *testing.T) {

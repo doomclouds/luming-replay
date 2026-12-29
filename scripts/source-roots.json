@@ -3,6 +3,7 @@
   "internal/application",
   "internal/desktop",
   "internal/domain",
+  "internal/locales",
   "internal/infrastructure",
   "tests/ui",
   "tests/benchmarks",

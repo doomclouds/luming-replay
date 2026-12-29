@@ -179,6 +179,41 @@ func TestFrameBoundary(t *testing.T) {
 	}
 }
 
+func TestSourcePathSpelling(t *testing.T) {
+	clip := sample()
+	clip.Path = `C:\素材 目录\A.mp4`
+	parent := t.TempDir()
+	frames := &recorder{}
+	bridge := handoff.New(parent, frames)
+	for _, message := range []string{
+		"问题出在 c:/素材 目录/a.MP4",
+		"请看「C:/./素材 目录//./a.mp4」",
+		`C:\素材 目录/.\A.mp4`,
+	} {
+		if _, err := bridge.Bundle(t.Context(), clip, clip.In, domain.Feedback{Message: message}); err == nil {
+			t.Fatal("accepted source path", message)
+		}
+	}
+	entries, err := os.ReadDir(parent)
+	if err != nil || len(entries) != 0 || len(frames.times) != 0 {
+		t.Fatal(entries, err)
+	}
+}
+
+func TestUnrelatedPathsPreserved(t *testing.T) {
+	clip := sample()
+	clip.Path = "/素材/A.mp4"
+	message := `请对比 /素材/a.mp4 与 C:\素材\A.mp4，保留 ./ 原文。`
+	result, err := handoff.New(t.TempDir(), &recorder{}).Bundle(t.Context(), clip, clip.In,
+		domain.Feedback{Message: message})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(read(t, result.Dir, "question.txt"), message) {
+		t.Fatal("changed question")
+	}
+}
+
 func TestBundleFailure(t *testing.T) {
 	parent := t.TempDir()
 	clip := sample()

@@ -18,6 +18,11 @@ import (
 
 type Engine struct{ index videoIndex }
 
+func ToolsAvailable() bool {
+	ctx := context.Background()
+	return av.FFprobe(ctx).Err == nil && av.FFmpeg(ctx).Err == nil
+}
+
 func New() *Engine {
 	return &Engine{}
 }

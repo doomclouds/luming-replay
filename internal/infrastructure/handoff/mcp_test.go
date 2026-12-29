@@ -121,6 +121,22 @@ func TestMCPPing(t *testing.T) {
 	}
 }
 
+func TestMCPRejectsChangedSummary(t *testing.T) {
+	result := bundle(t, t.TempDir(), &recorder{}, sample(), "zh-Hans")
+	question := read(t, result.Dir, "question.txt")
+	changed := strings.Replace(question, "问题", "提问", 1)
+	if changed == question {
+		t.Fatal("expected a localized question heading")
+	}
+	if err := os.WriteFile(filepath.Join(result.Dir, "question.txt"), []byte(changed), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	if err := handoff.Serve(result.Dir, strings.NewReader(""), &output); err == nil || output.Len() != 0 {
+		t.Fatal("accepted a summary different from the current translation")
+	}
+}
+
 func TestMCPInvalidPackage(t *testing.T) {
 	parent := t.TempDir()
 	clip := sample()

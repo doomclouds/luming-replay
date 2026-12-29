@@ -16,6 +16,7 @@ var errBundle = errors.New("invalid Luming Replay feedback package")
 
 type snapshot struct {
 	evidence evidence
+	summary  string
 	images   [][]byte
 }
 
@@ -47,10 +48,11 @@ func loadPackage(root *os.Root) (snapshot, error) {
 	if err != nil {
 		return snapshot{}, err
 	}
-	if string(question) != e.summary() {
+	summary := string(question)
+	if summary != e.summary() {
 		return snapshot{}, errBundle
 	}
-	data := snapshot{evidence: e}
+	data := snapshot{evidence: e, summary: summary}
 	for index, frame := range e.Frames {
 		img, err := readFile(root, frameName(index+1), maxImage)
 		if err != nil {
