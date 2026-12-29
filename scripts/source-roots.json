@@ -1,0 +1,12 @@
+[
+  "cmd/app",
+  "internal/application",
+  "internal/desktop",
+  "internal/domain",
+  "internal/infrastructure",
+  "tests/ui",
+  "tests/benchmarks",
+  "tests/integration",
+  "tests/e2e",
+  "tests/testdata"
+]

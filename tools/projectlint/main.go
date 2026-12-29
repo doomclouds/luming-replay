@@ -1,0 +1,120 @@
+package main
+
+import (
+	"fmt"
+	"go/parser"
+	"go/token"
+	"io"
+	"io/fs"
+	"log"
+	"os"
+	"path"
+	"strings"
+
+	"github.com/doomclouds/luming-replay/tools/internal/project"
+)
+
+func main() {
+	if len(os.Args) == 2 {
+		if err := runCheck(os.Args[1], os.Stdin); err != nil {
+			log.New(os.Stderr, "", 0).Print(err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) != 1 {
+		log.New(os.Stderr, "", 0).Print("expected graph, coverage or no arguments")
+		os.Exit(2)
+	}
+	if !checkSources(os.DirFS("."), os.Stderr) {
+		os.Exit(1)
+	}
+}
+
+func runCheck(mode string, input io.Reader) error {
+	switch mode {
+	case "graph":
+		return checkGraph(input)
+	case "coverage":
+		root, err := os.Getwd()
+		if err != nil {
+			return err
+		}
+		return checkCoverage(os.DirFS(root), root, input)
+	default:
+		return fmt.Errorf("unknown projectlint mode %q", mode)
+	}
+}
+
+func sourceRoots() []string {
+	return []string{"cmd", "internal", "tests", "tools"}
+}
+
+func checkSources(root fs.FS, diagnostics io.Writer) bool {
+	report := log.New(diagnostics, "", 0)
+	count := 0
+	valid := true
+	visit := func(name string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.Type()&fs.ModeSymlink != 0 {
+			return fmt.Errorf("%s: symbolic links are not allowed in source trees", name)
+		}
+		if entry.IsDir() || path.Ext(name) != ".go" {
+			return nil
+		}
+		count++
+		if !checkFile(root, name, report) {
+			valid = false
+		}
+		return nil
+	}
+	for _, directory := range sourceRoots() {
+		if err := fs.WalkDir(root, directory, visit); err != nil {
+			report.Print(err)
+			valid = false
+		}
+	}
+	if count == 0 {
+		report.Print("projectlint: no Go source files found")
+		return false
+	}
+	return checkEntrypoints(root, report) && valid
+}
+
+func checkEntrypoints(root fs.FS, report *log.Logger) bool {
+	valid := true
+	for _, entry := range project.Entries() {
+		if _, err := fs.Stat(root, entry+"/main.go"); err != nil {
+			report.Print(err)
+			valid = false
+		}
+	}
+	return valid
+}
+
+func checkFile(root fs.FS, name string, report *log.Logger) bool {
+	source, err := fs.ReadFile(root, name)
+	if err != nil {
+		report.Print(err)
+		return false
+	}
+	positions := token.NewFileSet()
+	file, err := parser.ParseFile(positions, name, source, parser.ParseComments)
+	if err != nil {
+		report.Print(err)
+		return false
+	}
+	if strings.HasPrefix(name, "cmd/") && path.Base(name) == "main.go" && file.Name.Name != "main" {
+		report.Printf("%s: entry must be package main", name)
+		return false
+	}
+	for _, group := range file.Comments {
+		for _, comment := range group.List {
+			position := positions.PositionFor(comment.Pos(), false)
+			report.Printf("%s: Go comments are prohibited", position)
+		}
+	}
+	return checkArchitecture(name, positions, file, report) && len(file.Comments) == 0
+}

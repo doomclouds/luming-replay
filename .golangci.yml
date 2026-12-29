@@ -1,0 +1,179 @@
+version: "2"
+run:
+  tests: true
+  timeout: 5m
+  modules-download-mode: readonly
+  relative-path-mode: gomod
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - depguard
+    - dupl
+    - errcheck
+    - errorlint
+    - exhaustive
+    - forbidigo
+    - funlen
+    - gocognit
+    - gocritic
+    - gocyclo
+    - gosec
+    - govet
+    - ineffassign
+    - lll
+    - nilerr
+    - nilnesserr
+    - revive
+    - staticcheck
+    - unused
+  settings:
+    depguard:
+      rules:
+        domain:
+          list-mode: strict
+          files: ["**/internal/domain/**"]
+          allow: ["$gostd", "github.com/doomclouds/luming-replay/internal/domain$"]
+        storage:
+          list-mode: strict
+          files: ["**/internal/infrastructure/storage/**"]
+          allow:
+            - "$gostd"
+            - "github.com/doomclouds/luming-replay/internal/domain$"
+            - "github.com/doomclouds/luming-replay/internal/infrastructure/storage$"
+        av:
+          list-mode: strict
+          files: ["**/internal/infrastructure/av/**"]
+          allow:
+            - "$gostd"
+            - "github.com/doomclouds/luming-replay/internal/infrastructure/av$"
+        capture:
+          list-mode: strict
+          files: ["**/internal/infrastructure/capture/**"]
+          allow:
+            - "$gostd"
+            - "github.com/doomclouds/luming-replay/internal/domain$"
+            - "github.com/doomclouds/luming-replay/internal/infrastructure/av$"
+            - "github.com/doomclouds/luming-replay/internal/infrastructure/capture$"
+            - "github.com/ebitengine/purego$"
+        media:
+          list-mode: strict
+          files: ["**/internal/infrastructure/media/**"]
+          allow:
+            - "$gostd"
+            - "github.com/doomclouds/luming-replay/internal/domain$"
+            - "github.com/doomclouds/luming-replay/internal/infrastructure/av$"
+            - "github.com/doomclouds/luming-replay/internal/infrastructure/media$"
+        handoff:
+          list-mode: strict
+          files: ["**/internal/infrastructure/handoff/**"]
+          allow:
+            - "$gostd"
+            - "github.com/doomclouds/luming-replay/internal/domain$"
+            - "github.com/doomclouds/luming-replay/internal/infrastructure/handoff$"
+        application:
+          list-mode: strict
+          files: ["**/internal/application/**"]
+          allow: ["$gostd", "github.com/doomclouds/luming-replay/internal/domain$", "github.com/doomclouds/luming-replay/internal/application$"]
+        contract:
+          list-mode: strict
+          files: ["**/internal/protocol/**"]
+          allow: ["$gostd", "github.com/doomclouds/luming-replay/internal/protocol$"]
+        no-sql:
+          files:
+            - "**/cmd/**"
+            - "**/internal/**"
+            - "**/tests/**"
+            - "**/tools/**"
+          deny:
+            - pkg: database/sql
+              desc: Only an approved SQL adapter may own a database handle.
+            - pkg: modernc.org/sqlite
+              desc: The SQLite driver belongs to the storage adapter.
+        e2e:
+          list-mode: strict
+          files: ["**/tests/e2e/**"]
+          allow: ["$gostd"]
+        product:
+          files: ["**/cmd/**", "**/internal/**"]
+          deny:
+            - pkg: github.com/egoist/mygo/plugins/automation
+              desc: "Automation belongs only in the isolated E2E build overlay."
+        client:
+          list-mode: strict
+          files: ["**/cmd/app/**"]
+          allow:
+            - "$gostd"
+            - "github.com/egoist/mygo/locales/zh-Hans$"
+            - "github.com/doomclouds/luming-replay/internal/desktop$"
+            - "github.com/doomclouds/luming-replay/internal/domain$"
+            - "github.com/doomclouds/luming-replay/internal/application$"
+            - "github.com/doomclouds/luming-replay/internal/infrastructure/storage$"
+            - "github.com/doomclouds/luming-replay/internal/infrastructure/capture$"
+            - "github.com/doomclouds/luming-replay/internal/infrastructure/media$"
+            - "github.com/doomclouds/luming-replay/internal/infrastructure/handoff$"
+        desktop:
+          list-mode: strict
+          files: ["**/internal/desktop/**"]
+          allow:
+            - "$gostd"
+            - "github.com/doomclouds/luming-replay/internal/desktop$"
+            - "github.com/doomclouds/luming-replay/internal/application$"
+            - "github.com/doomclouds/luming-replay/internal/domain$"
+            - "github.com/egoist/mygo$"
+            - "github.com/egoist/mygo/ui$"
+            - "github.com/egoist/mygo/audio$"
+            - "github.com/egoist/mygo/i18n$"
+    dupl:
+      threshold: 100
+    errcheck:
+      check-blank: true
+      check-type-assertions: true
+      disable-default-exclusions: true
+    exhaustive:
+      default-signifies-exhaustive: false
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: '^(fmt\.Print(f|ln)?|print(ln)?|panic)$'
+          msg: 'Use an error return or the application logger.'
+        - pattern: '^testing\..*\.Skip(f|Now)?$'
+          msg: 'Required tests must run.'
+    funlen:
+      lines: -1
+      statements: 40
+    gocognit:
+      min-complexity: 15
+    gocyclo:
+      min-complexity: 10
+    govet:
+      enable: [shadow]
+    lll:
+      line-length: 120
+      tab-width: 4
+    revive:
+      rules:
+        - name: argument-limit
+          arguments: [5]
+        - name: function-result-limit
+          arguments: [3]
+        - name: max-control-nesting
+          arguments: [3]
+        - name: superfluous-else
+        - name: deep-exit
+        - name: unhandled-error
+        - name: var-naming
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: unexported-return
+        - name: blank-imports
+    staticcheck:
+      checks: ["all", "-ST1000"]
+  exclusions:
+    generated: disable
+    warn-unused: true
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false

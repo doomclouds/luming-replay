@@ -1,0 +1,142 @@
+{
+  "github.com/doomclouds/luming-replay/cmd/app": [
+    "TestProfileLockRelease",
+    "TestProfileLockRejectsInvalidFile",
+    "TestRejectUnknownArguments"
+  ],
+  "github.com/doomclouds/luming-replay/internal/application": [
+    "TestFailedWriteKeepsClips",
+    "TestClipIdentity",
+    "TestClipIsolation",
+    "TestReadOnlyLibrary",
+    "TestRecordedMarks",
+    "TestRecordingIngestFailure",
+    "TestCanceledImport"
+  ],
+  "github.com/doomclouds/luming-replay/internal/desktop": [
+    "TestCatalogComplete",
+    "TestStudioSizing",
+    "TestStudioTrim",
+    "TestStudioPlayback",
+    "TestStudioScrub",
+    "TestStudioKeyboardFocus",
+    "TestStudioCompare",
+    "TestAreaDrag",
+    "TestAreaPixels",
+    "TestSoundDecoderCancellation"
+  ],
+  "github.com/doomclouds/luming-replay/internal/domain": [
+    "TestClipBoundaries",
+    "TestFrameSpan",
+    "TestUniqueClips",
+    "TestCaptureRegion",
+    "TestMarkerLimits",
+    "TestCamera",
+    "TestCameraSelection",
+    "FuzzClip"
+  ],
+  "github.com/doomclouds/luming-replay/internal/infrastructure/capture": [
+    "TestCaptureValidation",
+    "TestCaptureCommands",
+    "TestCaptureEOF",
+    "TestRollingCapture",
+    "TestRollingMarks",
+    "TestAudioInputs",
+    "TestRejectCamera",
+    "TestX11Input",
+    "TestMacRegionFilter",
+    "TestScreenOnlyOptions"
+  ],
+  "github.com/doomclouds/luming-replay/internal/infrastructure/handoff": [
+    "TestBundleScope",
+    "TestHalfOpenFrameRange",
+    "TestFrameBoundary",
+    "TestBundleFailure",
+    "TestMCPReadOnly",
+    "TestMCPInvalidPackage"
+  ],
+  "github.com/doomclouds/luming-replay/internal/infrastructure/media": [
+    "TestProbeAndFrame",
+    "TestPlayback",
+    "TestPlaybackReuse",
+    "TestFrameBoundaries",
+    "TestVFRSelectionBoundary",
+    "TestExportSelection",
+    "TestSilentAndGIF",
+    "TestFocusLimit",
+    "TestExportCleanup",
+    "TestRejectPlaylist",
+    "TestPreviewAudioSelection",
+    "TestPreviewAudioCancellation"
+  ],
+  "github.com/doomclouds/luming-replay/internal/infrastructure/storage": [
+    "TestRejectDamagedFile",
+    "TestRejectStaleSave"
+  ],
+  "github.com/doomclouds/luming-replay/tests/benchmarks": [
+    "TestBenchmarkComparison",
+    "TestBenchmarkMetrics"
+  ],
+  "github.com/doomclouds/luming-replay/tests/e2e": [
+    "TestNativeClipsAcrossRestart",
+    "TestNativeCorruptProfilePreserved",
+    "TestNativeSingleInstance",
+    "TestNativeIndependentProfiles"
+  ],
+  "github.com/doomclouds/luming-replay/tests/integration": [
+    "TestClipsAcrossRestart",
+    "TestStaleWorkspace",
+    "TestLocalHandoff"
+  ],
+  "github.com/doomclouds/luming-replay/tests/ui": [
+    "TestMarkerEditing",
+    "TestSaveFailureKeepsDraft",
+    "TestNonDestructiveHistory",
+    "TestWorkbenchLanguages"
+  ],
+  "github.com/doomclouds/luming-replay/tools/guard": [
+    "TestPolicyApproved",
+    "TestPolicyMissingDigest",
+    "TestPolicyChanges",
+    "TestPolicyAdditions",
+    "TestAuditRejectsUnapprovedInput"
+  ],
+  "github.com/doomclouds/luming-replay/tools/projectlint": [
+    "TestCheckSources",
+    "TestRejectIncompleteScan",
+    "TestDesktopEntry",
+    "TestArchitectureImports",
+    "TestArchitectureScope",
+    "TestGraphAcceptsComposition",
+    "TestGraphRejectsIncompleteInput",
+    "TestGraphRejectsTransitiveDependencies",
+    "TestGraphReportsShortestPlatformChain",
+    "TestDatabaseAdapterBoundary",
+    "TestIndependentTestsRespectDatabaseBoundary",
+    "TestSourceCoverage",
+    "TestCoverageRejectsIncompleteInput",
+    "TestCoverageRejectsUnlistedFiles",
+    "TestCoverageRejectsForeignFiles",
+    "TestLayerRegistration",
+    "TestGraphRejectsUnlinkedAutomation",
+    "TestReplayLayers",
+    "TestReplayLayersGraph"
+  ],
+  "github.com/doomclouds/luming-replay/tools/quality": [
+    "TestRequireExecutedTests",
+    "TestRequiredManifest",
+    "TestE2EInventory",
+    "TestE2EExecution",
+    "TestE2ESubtest"
+  ],
+  "github.com/doomclouds/luming-replay/tools/quality/delivery": [
+    "TestDeliverPrograms",
+    "TestBuildFailure",
+    "TestPublishFailure",
+    "TestRollbackFailure",
+    "TestDeliveryLock",
+    "TestOccupiedTarget",
+    "TestInvalidStage",
+    "TestUnsafeDestination"
+  ]
+}

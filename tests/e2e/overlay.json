@@ -1,0 +1,5 @@
+{
+  "Replace": {
+    "cmd/app/automation.go": "tests/e2e/testdata/automation.go"
+  }
+}

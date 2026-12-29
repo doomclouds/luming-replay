@@ -1,0 +1,56 @@
+{
+  "go": {
+    "path": "go1.27.5/go/bin/go",
+    "sha256": {
+      "windows/amd64": "CD2B16395B939317E74E2237612EBD7A95CCA6D423427F71905FB26341CDB109",
+      "linux/amd64": "309fc42328fbde1e2e57f9f464c0114f7c2a87cd9096c054ea7fb258894168c9",
+      "darwin/arm64": "36596af896fb5cf4601a7a061e2df0df2a9367179692a0bf11a230908ffbf972",
+      "darwin/amd64": "feafef38e569f4155aef6a13de9f9ae06d1ddf6ab5276a0ce7bd3cda9e4f7100"
+    }
+  },
+  "gofmt": {
+    "path": "go1.27.5/go/bin/gofmt",
+    "sha256": {
+      "windows/amd64": "5258EF06520097F8EC3642DE634D3B9A747AF0C2D726BBB284A3667B191B756D",
+      "linux/amd64": "f7aa8d469e56387fe3d19ade36082525ddef397d8063da6fd6c4fd97e86728e1",
+      "darwin/arm64": "260cc82b2917dfd06ed9432d4238c2a349b6cbe4e3b50e3481a1df7d79253b82",
+      "darwin/amd64": "09c96f1d4dc494e2bce8b4a16b9702d5aaad92c9453206acc337077e68821b3f"
+    }
+  },
+  "golangci-lint": {
+    "path": "golangci-lint-2.16.0/golangci-lint",
+    "sha256": {
+      "windows/amd64": "BB253754DBA95383312641B3AFAE5CDE1F9003A7D36E1A9CC4BB0F9A62033B2C",
+      "linux/amd64": "604edcaed6c6bcd19557b8d438852be9193526e82aec13bcc27307db7f101aaa",
+      "darwin/arm64": "aba30098b60b72d4ea7d4567e9116eefb2d4691b85cb5ecd275d13bb37063de9",
+      "darwin/amd64": "a913f0569ee059a3addc892b8fb13761f4dc32dbad144495e6754548dad7399b"
+    }
+  },
+  "gitleaks": {
+    "path": "security/gitleaks",
+    "version": "8.30.1",
+    "sha256": {
+      "windows/amd64": "17157E2EE8B76FC8B1D8BEE607A250E34B8A8023C8BC81822D4B5EE4D78FCB7C",
+      "linux/amd64": "88f91962aa2f93ac6ab281d553b9e125f5197bbbce38f9f2437f7299c32e5509",
+      "darwin/arm64": "ba52fb1bfabbcde42f032afad3d6e0b19dff8ed105229a16e7caa338bbc0e84f",
+      "darwin/amd64": "cee01fea7173f1b779dff188e1c26ecbcb4027d394acc573b23aaf0be260e291"
+    }
+  },
+  "govulncheck": {
+    "path": "security/govulncheck",
+    "version": "v1.11.0",
+    "sha256": {
+      "windows/amd64": "B0ECA960281531EFC3EC1CD3632C0EE9B780BEEC7ECA976DDF8CA0DD726497EC",
+      "linux/amd64": "de9d97771404933fe58268cd75e83f7a99b9cd4e8f42864578bcf996beda22b5",
+      "darwin/arm64": "f5e1b97b17bb96305bb0a56a73783cf42b99006d8df8a18a977e29f9780b102c",
+      "darwin/amd64": "fea4123f99c1ae2096618f2305a73483d851121ce4a723598097babd16073ba9"
+    }
+  },
+  "cc": {
+    "path": "20261215/llvm-mingw-20261215-ucrt-x86_64/bin/x86_64-w64-mingw32-clang",
+    "sha256": {
+      "windows/amd64": "40C541726FCBE8EBB78F54F13C0A5303B82CE20D0B192AB18A6034444EF852ED",
+      "linux/amd64": "1b99826121ae6682a634e5efe09bd3e3df58ce58e0b28f849114ab5b89139c26"
+    }
+  }
+}
